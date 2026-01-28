@@ -1,0 +1,24 @@
+{
+    "factcheck": [
+        "turnbackhoax.id",
+        "cekfakta.com",
+        "tempo.co"
+    ],
+    "government": [
+        "komdigi.go.id",
+        "kemkes.go.id",
+        "bpom.go.id",
+        "polri.go.id"
+    ],
+    "news": [
+        "kompas.com",
+        "detik.com",
+        "cnnindonesia.com",
+        "bbc.com",
+        "reuters.com"
+    ],
+    "graylist": [
+        "blogspot.com",
+        "wordpress.com"
+    ]
+}
