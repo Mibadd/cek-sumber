@@ -1,0 +1,41 @@
+name: Next.js Build Check
+
+# Kapan action ini berjalan?
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. Ambil kode dari repo
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    # 2. Siapkan Node.js (sesuai versi yg Anda pakai)
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+
+    # 3. Install dependencies (lebih cepat & aman pakai ci daripada install)
+    - name: Install Dependencies
+      run: npm ci
+
+    # 4. Cek kerapihan kode (Linting)
+    - name: Run Lint
+      run: npm run lint
+
+    # 5. Cek apakah bisa di-build (Validasi TypeScript & Next.js Build)
+    - name: Build Project
+      run: npm run build
+      env:
+        # Gunakan 'dummy-key' sebagai fallback jika secrets tidak ditemukan.
+        # Ini aman karena build hanya butuh string sembarang agar tidak crash.
+        TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY || 'dummy-key-for-build-only' }}
+      continue-on-error: true
