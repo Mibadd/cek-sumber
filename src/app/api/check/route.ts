@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { runCheck } from "@/lib/pipeline";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 const ReqSchema = z.object({
     input: z.string().min(5).max(5000),
@@ -9,6 +11,20 @@ const ReqSchema = z.object({
 
 export async function POST(req: Request) {
     try {
+        const headersList = await headers();
+        const ip = headersList.get("x-forwarded-for")?.split(",")[0] || "unknown_ip";
+
+        const rateLimit = checkRateLimit(ip);
+
+        if (!rateLimit.success) {
+            return NextResponse.json(
+                {
+                    error: "Terlalu banyak permintaan. Mohon tunggu 1 menit sebelum mencoba lagi."
+                },
+                { status: 429 }
+            );
+        }
+
         const body = await req.json();
         const parsed = ReqSchema.parse(body);
 
@@ -16,8 +32,10 @@ export async function POST(req: Request) {
 
         return NextResponse.json({
             id: `chk_${Date.now()}`,
+            remainingLimit: rateLimit.remaining,
             ...result
         });
+
     } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : "Unknown error";
         return NextResponse.json({ error: msg }, { status: 400 });
