@@ -47,9 +47,9 @@ export const metadata: Metadata = {
 
   // Icons
   icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    icon: "/icon.jpg",
+    // shortcut: "/favicon.ico",
+    // apple: "/apple-touch-icon.png",
   },
 
   // MetadataBase (PENTING untuk menyelesaikan URL gambar otomatis)
