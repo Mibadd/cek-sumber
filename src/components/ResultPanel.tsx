@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, CheckCircle, Info, ExternalLink, FileText } from "lucide-react";
+import { AlertTriangle, CheckCircle, Info, ExternalLink, FileText, Check, Copy } from "lucide-react";
 
 export type RiskData = {
     level: string;
@@ -41,12 +42,37 @@ const item = {
 };
 
 export default function ResultPanel({ data }: Props) {
+    const [copied, setCopied] = useState(false);
+
     const isHighRisk = data.risk.level === 'tinggi';
     const isMediumRisk = data.risk.level === 'sedang';
 
     const bgTheme = isHighRisk ? "bg-red-50" : isMediumRisk ? "bg-yellow-50" : "bg-emerald-50";
     const borderTheme = isHighRisk ? "border-red-200" : isMediumRisk ? "border-yellow-200" : "border-emerald-200";
     const textTheme = isHighRisk ? "text-red-700" : isMediumRisk ? "text-yellow-700" : "text-emerald-700";
+
+    // --- LOGIKA SALIN TEKS (Updated untuk CekDulu) ---
+    const handleCopy = () => {
+        const icon = isHighRisk ? "🔴" : isMediumRisk ? "🟡" : "🟢";
+        const textToCopy = `
+${icon} *Hasil Cek Fakta CekDulu* ${icon}
+
+📝 *Klaim:* "${data.claim}"
+📊 *Status:* ${data.risk.level.toUpperCase()} (Skor: ${data.risk.score}/100)
+
+🔍 *Analisis:*
+${data.risk.reasons.map(r => `- ${r}`).join('\n')}
+
+💡 *Saran:*
+${data.tips[0]}
+
+🔗 *Cek sendiri di:* https://cekdulu-psi.vercel.app/
+`.trim();
+
+        navigator.clipboard.writeText(textToCopy);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
 
     return (
         <motion.div
@@ -64,15 +90,15 @@ export default function ResultPanel({ data }: Props) {
                     </div>
                     <div>
                         <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Inti Klaim</div>
-                        {/* PERBAIKAN DI SINI: Menggunakan &ldquo; dan &rdquo; */}
                         <div className="text-lg font-medium text-slate-900 leading-relaxed">&ldquo;{data.claim}&rdquo;</div>
                     </div>
                 </div>
             </motion.div>
 
-            {/* Kartu Risiko */}
             <motion.div variants={item} className={`rounded-2xl border p-6 shadow-sm ${bgTheme} ${borderTheme}`}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+
                     <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg bg-white/60 shadow-sm ${textTheme}`}>
                             {isHighRisk ? <AlertTriangle className="w-6 h-6" /> : <CheckCircle className="w-6 h-6" />}
@@ -85,27 +111,48 @@ export default function ResultPanel({ data }: Props) {
                         </div>
                     </div>
 
-                    <div className="w-full md:w-1/2">
-                        <div className="flex justify-between text-xs font-medium mb-1 opacity-70">
-                            <span>Aman</span>
-                            <span>Bahaya</span>
-                        </div>
-                        <div className="h-3 w-full bg-white/50 rounded-full overflow-hidden shadow-inner">
-                            <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${data.risk.score}%` }}
-                                transition={{ duration: 1, ease: "easeOut" }}
-                                // PASTIKAN INI bg-linear-to-r
-                                className={`h-full rounded-full ${isHighRisk ? "bg-linear-to-r from-red-400 to-red-600" :
-                                    isMediumRisk ? "bg-linear-to-r from-yellow-400 to-orange-500" :
-                                        "bg-linear-to-r from-emerald-400 to-emerald-600"
-                                    }`}
-                            />
-                        </div>
-                        <div className="text-right text-xs font-bold mt-1 opacity-80">{data.risk.score}/100</div>
-                    </div>
+                    <button
+                        onClick={handleCopy}
+                        className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-wide transition-all shadow-sm w-full sm:w-auto ${copied
+                            ? "bg-green-600 text-white scale-105"
+                            : "bg-white/80 text-slate-600 hover:bg-white hover:text-blue-600 border border-slate-200 hover:border-blue-300 hover:shadow-md active:scale-95"
+                            }`}
+                    >
+                        {copied ? (
+                            <>
+                                <Check className="w-4 h-4" />
+                                Tersalin!
+                            </>
+                        ) : (
+                            <>
+                                <Copy className="w-4 h-4" />
+                                Salin Hasil
+                            </>
+                        )}
+                    </button>
                 </div>
 
+                {/* Meteran Bar */}
+                <div className="w-full mb-6">
+                    <div className="flex justify-between text-xs font-medium mb-1 opacity-70">
+                        <span>Aman</span>
+                        <span>Bahaya</span>
+                    </div>
+                    <div className="h-4 w-full bg-white/50 rounded-full overflow-hidden shadow-inner">
+                        <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${data.risk.score}%` }}
+                            transition={{ duration: 1, ease: "easeOut" }}
+                            className={`h-full rounded-full ${isHighRisk ? "bg-linear-to-r from-red-400 to-red-600" :
+                                isMediumRisk ? "bg-linear-to-r from-yellow-400 to-orange-500" :
+                                    "bg-linear-to-r from-emerald-400 to-emerald-600"
+                                }`}
+                        />
+                    </div>
+                    <div className="text-right text-sm font-bold mt-1.5 opacity-80">{data.risk.score}/100</div>
+                </div>
+
+                {/* List Alasan */}
                 <div className="bg-white/60 rounded-xl p-4 backdrop-blur-sm">
                     <ul className="space-y-2">
                         {data.risk.reasons.map((r, i) => (
