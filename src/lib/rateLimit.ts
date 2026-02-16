@@ -1,35 +1,48 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-// 1. Inisialisasi Redis Client
-// Pastikan API Key ada, kalau tidak throw error biar kita sadar
-if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    throw new Error("Redis credentials not found in environment variables");
-}
+// 1. Inisialisasi Redis Secara Aman (Safe Initialization)
+// Jangan throw error di sini! Cukup cek apakah kuncinya ada.
+const redis = (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    })
+    : null; // Jika tidak ada kunci, isi null dulu.
 
-const redis = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL,
-    token: process.env.UPSTASH_REDIS_REST_TOKEN,
-});
-
-// 2. Buat Logika Rate Limit
-// Sliding Window: Lebih adil daripada Fixed Window.
-// Aturan: 5 request per 60 detik (1 menit).
-const ratelimit = new Ratelimit({
-    redis: redis,
-    limiter: Ratelimit.slidingWindow(5, "60 s"),
-    analytics: true, // Untuk melihat grafik penggunaan di dashboard Upstash
-    prefix: "@upstash/ratelimit",
-});
+// 2. Buat Rate Limiter (Hanya jika redis berhasil dibuat)
+const ratelimit = redis
+    ? new Ratelimit({
+        redis: redis,
+        limiter: Ratelimit.slidingWindow(5, "60 s"),
+        analytics: true,
+        prefix: "@upstash/ratelimit",
+    })
+    : null;
 
 export async function checkRateLimit(identifier: string) {
-    // Fungsi ini sekarang ASYNC (butuh await) karena menghubungi database luar
-    const { success, limit, remaining, reset } = await ratelimit.limit(identifier);
+    // 3. Pengecekan Runtime (Saat User Request)
 
-    return {
-        success,
-        limit,
-        remaining,
-        reset
-    };
+    // Skenario A: Redis belum disetting (Misal saat Build atau Lupa pasang Env Var)
+    // Solusi: "Fail Open" -> Izinkan user lewat (daripada aplikasi crash)
+    if (!ratelimit) {
+        console.warn("⚠️ PERINGATAN: Rate Limit tidak aktif karena kredensial Redis belum diset.");
+        return {
+            success: true, // Biarkan lolos
+            limit: 10,
+            remaining: 10,
+            reset: Date.now()
+        };
+    }
+
+    try {
+        // Skenario B: Normal
+        const { success, limit, remaining, reset } = await ratelimit.limit(identifier);
+        return { success, limit, remaining, reset };
+    } catch (error) {
+        // Skenario C: Redis Down / Error Koneksi
+        console.error("Redis Error:", error);
+        // Tetap izinkan user lewat agar layanan tidak mati total
+        return { success: true, limit: 5, remaining: 5, reset: Date.now() };
+    }
 }
