@@ -1,43 +1,35 @@
-// src/lib/rateLimit.ts
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
-type RateLimitRecord = {
-    count: number;
-    lastReset: number;
-};
+// 1. Inisialisasi Redis Client
+// Pastikan API Key ada, kalau tidak throw error biar kita sadar
+if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    throw new Error("Redis credentials not found in environment variables");
+}
 
-// Kita simpan data di memori (RAM) server sementara
-const trackers = new Map<string, RateLimitRecord>();
+const redis = new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
 
-// Konfigurasi Batas
-const WINDOW_SIZE_MS = 60 * 1000; // 60 detik
-const MAX_REQUESTS = 5; // Maksimal 5 request per window
+// 2. Buat Logika Rate Limit
+// Sliding Window: Lebih adil daripada Fixed Window.
+// Aturan: 5 request per 60 detik (1 menit).
+const ratelimit = new Ratelimit({
+    redis: redis,
+    limiter: Ratelimit.slidingWindow(5, "60 s"),
+    analytics: true, // Untuk melihat grafik penggunaan di dashboard Upstash
+    prefix: "@upstash/ratelimit",
+});
 
-export function checkRateLimit(ip: string): { success: boolean; limit: number; remaining: number } {
-    const now = Date.now();
-    const record = trackers.get(ip) || { count: 0, lastReset: now };
-
-    // Reset jika sudah lewat waktu window (misal sudah > 60 detik sejak reset terakhir)
-    if (now - record.lastReset > WINDOW_SIZE_MS) {
-        record.count = 0;
-        record.lastReset = now;
-    }
-
-    // Cek apakah kuota habis
-    if (record.count >= MAX_REQUESTS) {
-        return {
-            success: false,
-            limit: MAX_REQUESTS,
-            remaining: 0,
-        };
-    }
-
-    // Tambah hitungan
-    record.count += 1;
-    trackers.set(ip, record);
+export async function checkRateLimit(identifier: string) {
+    // Fungsi ini sekarang ASYNC (butuh await) karena menghubungi database luar
+    const { success, limit, remaining, reset } = await ratelimit.limit(identifier);
 
     return {
-        success: true,
-        limit: MAX_REQUESTS,
-        remaining: MAX_REQUESTS - record.count,
+        success,
+        limit,
+        remaining,
+        reset
     };
 }

@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, CheckCircle, Info, ExternalLink, FileText, Check, Copy } from "lucide-react";
+import {
+    AlertTriangle,
+    CheckCircle,
+    Info,
+    ExternalLink,
+    FileText,
+    Check,
+    Copy,
+    BadgeCheck // Icon Baru untuk Centang Biru
+} from "lucide-react";
 
 export type RiskData = {
     level: string;
@@ -51,7 +60,6 @@ export default function ResultPanel({ data }: Props) {
     const borderTheme = isHighRisk ? "border-red-200" : isMediumRisk ? "border-yellow-200" : "border-emerald-200";
     const textTheme = isHighRisk ? "text-red-700" : isMediumRisk ? "text-yellow-700" : "text-emerald-700";
 
-    // --- LOGIKA SALIN TEKS (Updated untuk CekDulu) ---
     const handleCopy = () => {
         const icon = isHighRisk ? "🔴" : isMediumRisk ? "🟡" : "🟢";
         const textToCopy = `
@@ -95,10 +103,9 @@ ${data.tips[0]}
                 </div>
             </motion.div>
 
+            {/* Kartu Risiko */}
             <motion.div variants={item} className={`rounded-2xl border p-6 shadow-sm ${bgTheme} ${borderTheme}`}>
-
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-
                     <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg bg-white/60 shadow-sm ${textTheme}`}>
                             {isHighRisk ? <AlertTriangle className="w-6 h-6" /> : <CheckCircle className="w-6 h-6" />}
@@ -132,7 +139,6 @@ ${data.tips[0]}
                     </button>
                 </div>
 
-                {/* Meteran Bar */}
                 <div className="w-full mb-6">
                     <div className="flex justify-between text-xs font-medium mb-1 opacity-70">
                         <span>Aman</span>
@@ -152,7 +158,6 @@ ${data.tips[0]}
                     <div className="text-right text-sm font-bold mt-1.5 opacity-80">{data.risk.score}/100</div>
                 </div>
 
-                {/* List Alasan */}
                 <div className="bg-white/60 rounded-xl p-4 backdrop-blur-sm">
                     <ul className="space-y-2">
                         {data.risk.reasons.map((r, i) => (
@@ -165,40 +170,56 @@ ${data.tips[0]}
                 </div>
             </motion.div>
 
-            {/* Kartu Sumber */}
+            {/* Kartu Sumber (DENGAN CENTANG BIRU) */}
             <motion.div variants={item} className="space-y-4">
                 <div className="flex items-center gap-2 text-slate-900 font-semibold px-1">
                     <Info className="w-5 h-5 text-blue-600" />
                     <h3>Sumber Referensi</h3>
                 </div>
                 <div className="grid gap-3">
-                    {data.sources.map((s, i) => (
-                        <motion.a
-                            key={i}
-                            href={s.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            whileHover={{ scale: 1.01, x: 4 }}
-                            className="group block rounded-xl border bg-white p-4 hover:border-blue-300 hover:shadow-md transition-all duration-200"
-                        >
-                            <div className="flex items-center justify-between mb-2">
-                                <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${s.category === 'factcheck' ? 'bg-indigo-100 text-indigo-700' :
-                                    s.category === 'government' ? 'bg-emerald-100 text-emerald-700' :
-                                        'bg-slate-100 text-slate-600'
-                                    }`}>
-                                    {s.category}
-                                </span>
-                                <ExternalLink className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
-                            </div>
-                            <h4 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors mb-1 line-clamp-1">
-                                {s.title}
-                            </h4>
-                            <div className="text-xs text-slate-400 mb-2 font-mono">{s.domain} • Relevansi {s.relevanceScore}%</div>
-                            <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                                {s.snippet}
-                            </p>
-                        </motion.a>
-                    ))}
+                    {data.sources.map((s, i) => {
+                        // LOGIKA CENTANG BIRU
+                        const isTrusted = ['factcheck', 'government', 'news'].includes(s.category);
+
+                        return (
+                            <motion.a
+                                key={i}
+                                href={s.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                whileHover={{ scale: 1.01, x: 4 }}
+                                className="group block rounded-xl border bg-white p-4 hover:border-blue-300 hover:shadow-md transition-all duration-200"
+                            >
+                                <div className="flex items-center justify-between mb-2">
+                                    <div className="flex items-center gap-2">
+                                        <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${s.category === 'factcheck' ? 'bg-indigo-100 text-indigo-700' :
+                                            s.category === 'government' ? 'bg-emerald-100 text-emerald-700' :
+                                                s.category === 'news' ? 'bg-blue-100 text-blue-700' :
+                                                    'bg-slate-100 text-slate-600'
+                                            }`}>
+                                            {s.category}
+                                        </span>
+
+                                        {/* TAMPILKAN CENTANG BIRU JIKA TERPERCAYA */}
+                                        {isTrusted && (
+                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">
+                                                <BadgeCheck className="w-3 h-3 fill-blue-100 text-blue-600" />
+                                                Verified
+                                            </span>
+                                        )}
+                                    </div>
+                                    <ExternalLink className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
+                                </div>
+                                <h4 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors mb-1 line-clamp-1 flex items-center gap-1">
+                                    {s.title}
+                                </h4>
+                                <div className="text-xs text-slate-400 mb-2 font-mono">{s.domain} • Relevansi {s.relevanceScore}%</div>
+                                <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                                    {s.snippet}
+                                </p>
+                            </motion.a>
+                        );
+                    })}
                     {data.sources.length === 0 && (
                         <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
                             <p className="text-slate-500">Tidak ditemukan sumber kredibel yang relevan.</p>

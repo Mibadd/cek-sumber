@@ -2,23 +2,51 @@
     "factcheck": [
         "turnbackhoax.id",
         "cekfakta.com",
-        "tempo.co"
+        "tempo.co",
+        "mafindo.or.id",
+        "kompas.com/cekfakta",
+        "liputan6.com/cek-fakta"
     ],
     "government": [
+        "go.id",
         "komdigi.go.id",
         "kemkes.go.id",
         "bpom.go.id",
-        "polri.go.id"
+        "polri.go.id",
+        "setkab.go.id",
+        "kemenkeu.go.id",
+        "bmkg.go.id",
+        "covid19.go.id"
     ],
     "news": [
         "kompas.com",
+        "kompas.id",
         "detik.com",
         "cnnindonesia.com",
         "bbc.com",
-        "reuters.com"
+        "reuters.com",
+        "antaranews.com",
+        "tirto.id",
+        "liputan6.com",
+        "merdeka.com",
+        "suara.com",
+        "cnbcindonesia.com",
+        "kumparan.com",
+        "jawapos.com",
+        "tribunnews.com",
+        "tvonenews.com",
+        "metrotvnews.com"
     ],
     "graylist": [
         "blogspot.com",
-        "wordpress.com"
+        "wordpress.com",
+        "medium.com",
+        "kompasiana.com",
+        "facebook.com",
+        "twitter.com",
+        "x.com",
+        "tiktok.com",
+        "instagram.com",
+        "youtube.com"
     ]
 }
