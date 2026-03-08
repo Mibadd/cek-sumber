@@ -1,7 +1,7 @@
 import { TavilyProvider } from "./providerTavily";
 import type { SearchProvider } from "./types";
 
-// Cache provider instance biar nggak inisialisasi ulang terus
+// Cache instance provider
 let providerInstance: SearchProvider | null = null;
 
 export function getSearchProvider(): SearchProvider {
@@ -13,7 +13,6 @@ export function getSearchProvider(): SearchProvider {
         throw new Error("Missing TAVILY_API_KEY in environment variables.");
     }
 
-    // Kamu bisa tambah logika 'switch' di sini jika punya provider lain
     providerInstance = new TavilyProvider(apiKey);
 
     return providerInstance;

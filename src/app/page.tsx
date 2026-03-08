@@ -1,38 +1,36 @@
 "use client";
 
-import { useState, useRef } from "react"; // Tambah useRef
+import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Loader2, Sparkles, ArrowRight, ShieldAlert, Camera } from "lucide-react"; // Tambah Icon
+import { Search, Loader2, Sparkles, ArrowRight, ShieldAlert, Camera } from "lucide-react";
 import Header from "@/components/Header";
 import HistoryList from "@/components/HistoryList";
 import ResultPanel from "@/components/ResultPanel";
 import { useCheckFact } from "@/hooks/useCheckFact";
-import { useOCR } from "@/hooks/useOCR"; // Import Hook Baru
+import { useOCR } from "@/hooks/useOCR";
 
 export default function Home() {
   const [inputText, setInputText] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null); // Ref untuk input file
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { loading, loadingText, result, error, history, checkFact, clearHistory } = useCheckFact();
-  const { scanImage, isScanning, scanError } = useOCR(); // Pakai Hook OCR
+  const { scanImage, isScanning, scanError } = useOCR();
 
-  // Fungsi saat gambar dipilih
+  // Handle pemilihan gambar untuk OCR
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const text = await scanImage(file);
-    if (text) {
-      setInputText(text); // Masukkan teks hasil scan ke kotak input
-    }
+    if (text) setInputText(text);
 
-    // Reset input file biar bisa pilih file yang sama lagi kalau mau
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <main className="min-h-screen bg-linear-to-br from-slate-50 via-white to-blue-50 text-slate-900 p-6 md:p-12 font-sans relative overflow-hidden">
-      {/* Background Decor */}
+
+      {/* Background decor */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 opacity-30 pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-blue-200 rounded-full blur-3xl opacity-50"></div>
         <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-50"></div>
@@ -42,7 +40,7 @@ export default function Home() {
 
         <Header />
 
-        {/* Input Card */}
+        {/* Input area */}
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -58,7 +56,7 @@ export default function Home() {
               disabled={loading || isScanning}
             />
 
-            {/* Input File Tersembunyi */}
+            {/* Hidden file input */}
             <input
               type="file"
               ref={fileInputRef}
@@ -67,7 +65,7 @@ export default function Home() {
               className="hidden"
             />
 
-            {/* Tombol Upload Gambar (Pojok Kanan Bawah Textarea) */}
+            {/* Tombol upload gambar */}
             <div className="absolute bottom-4 right-4 flex gap-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
@@ -123,13 +121,12 @@ export default function Home() {
             </motion.button>
           </div>
 
-          {/* Error Message khusus OCR */}
+          {/* OCR error */}
           {scanError && (
             <div className="mt-2 text-xs text-red-500 flex items-center gap-1">
               <ShieldAlert className="w-3 h-3" /> {scanError}
             </div>
           )}
-
         </motion.div>
 
         {!result && (

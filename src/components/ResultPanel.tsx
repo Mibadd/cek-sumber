@@ -10,7 +10,7 @@ import {
     FileText,
     Check,
     Copy,
-    BadgeCheck // Icon Baru untuk Centang Biru
+    BadgeCheck
 } from "lucide-react";
 
 export type RiskData = {
@@ -178,7 +178,6 @@ ${data.tips[0]}
                 </div>
                 <div className="grid gap-3">
                     {data.sources.map((s, i) => {
-                        // LOGIKA CENTANG BIRU
                         const isTrusted = ['factcheck', 'government', 'news'].includes(s.category);
 
                         return (

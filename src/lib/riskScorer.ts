@@ -1,48 +1,11 @@
-import Sentiment from "sentiment";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
-// Kata Sensasional (Pemicu Emosi)
-const SENSATIONAL_WORDS = [
-    "VIRAL", "MENGEJUTKAN", "TERUNGKAP", "BOCOR", "RAHASIA", "GEMPAR",
-    "AZAB", "MENGERI", "BIADAB", "SEBARKAN", "VIRALKAN", "JANGAN DIHAPUS",
-    "TOLONG DIBACA", "DARURAT", "BAHAYA", "AWAS", "WASPADA", "PEMBOHONGAN",
-    "REVOLUSI", "LAWAN", "TUMBANGKAN", "INDIGO", "RAMALAN"
-];
+// Pastikan API Key ada
+if (!process.env.GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY belum diset di .env.local");
+}
 
-// Kata Kunci Penanda "Artikel Cek Fakta" (Penyelamat)
-const DEBUNK_MARKERS = [
-    "cek fakta", "tidak benar", "keliru", "salah", "disinformasi",
-    "misinformasi", "hoaks", "hoax", "faktanya", "penjelasan",
-    "klarifikasi", "bantahan", "manipulasi konten", "konteks yang salah"
-];
-
-const sentiment = new Sentiment();
-
-const indoLanguage = {
-    labels: {
-        // Negatif
-        'bohong': -5, 'palsu': -5, 'tipu': -5, 'hoax': -5,
-        'bodoh': -4, 'goblok': -5, 'tolol': -5, 'dungu': -4, 'bego': -4,
-        'jahat': -3, 'curang': -3, 'zalim': -4, 'kejam': -4,
-        'sengsara': -3, 'miskin': -2, 'cekik': -3, 'rampok': -4, 'maling': -4,
-        'ancam': -3, 'bunuh': -5, 'mati': -4, 'tewas': -4, 'hancur': -3,
-        'iblis': -5, 'setan': -4, 'laknat': -5, 'antek': -4, 'rezim': -3,
-
-        // Kata Berimbuhan
-        'menipu': -5, 'penipuan': -5, 'tertipu': -4,
-        'membohongi': -5, 'kebohongan': -5,
-        'membodohi': -4, 'pembodohan': -5,
-        'menyengsarakan': -4, 'menindas': -4, 'penindasan': -4,
-        'mengancam': -3, 'ancaman': -3,
-        'membunuh': -5, 'pembunuhan': -5,
-
-        // Positif
-        'resmi': 2, 'fakta': 3, 'benar': 2, 'valid': 3,
-        'klarifikasi': 2, 'bantahan': 2, 'konfirmasi': 2,
-        'penelitian': 2, 'studi': 1, 'tercatat': 1
-    }
-};
-
-sentiment.registerLanguage('id', indoLanguage);
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 export type RiskResult = {
     score: number;
@@ -50,115 +13,74 @@ export type RiskResult = {
     reasons: string[];
 };
 
-export function calculateRiskScore(
-    text: string,
-    sourcesFound: boolean,
-    relevantSourceCount: number
-): RiskResult {
+export async function analyzeRiskWithLLM(
+    claim: string,
+    sources: { title: string; snippet: string; url: string }[]
+): Promise<RiskResult> {
+    console.log("--- MEMULAI ANALISA NLI DENGAN GEMINI AI ---");
 
-    console.log("--- ANALISA KONTEKS & RISIKO ---");
-    const lowerText = text.toLowerCase();
-    let score = 0;
-    const reasons: string[] = [];
-
-    // --- 0. CEK FASE DEBUNKING (Fitur Baru) ---
-    // Apakah kalimat ini terlihat seperti judul artikel Cek Fakta?
-    // Contoh: "Cek Fakta: Tidak Benar Jokowi Bagikan Sepeda..."
-
-    const isDebunkingStyle = DEBUNK_MARKERS.some(marker => {
-        // Cek apakah marker muncul di AWAL kalimat (paling umum di judul berita)
-        // Atau ada format "[SALAH]" / "[HOAKS]"
-        return lowerText.startsWith(marker) ||
-            lowerText.includes(`[${marker}`) ||
-            lowerText.includes(`${marker}:`) ||
-            lowerText.includes(`-${marker}`);
+    const model = genAI.getGenerativeModel({
+        model: "gemini-2.5-flash",
+        generationConfig: {
+            responseMimeType: "application/json",
+        }
     });
 
-    if (isDebunkingStyle) {
-        console.log(">> TERDETEKSI GAYA BAHASA CEK FAKTA/KLARIFIKASI");
-        score -= 30; // Langsung beri diskon besar
-        reasons.push("Format kalimat menyerupai judul artikel klarifikasi/cek fakta.");
+    // Susun data sumber menjadi teks agar bisa dibaca AI
+    const sourceText = sources.length > 0
+        ? sources.map((s, i) => `[Sumber ${i + 1}] Judul: ${s.title} | Snippet: ${s.snippet}`).join("\n")
+        : "TIDAK ADA SUMBER YANG DITEMUKAN.";
+
+    // PROMPT ENGINEERING: Instruksi tegas untuk AI
+    const prompt = `
+Anda adalah Sistem Pemeriksa Fakta (Fact-Checker) profesional. 
+Tugas Anda adalah melakukan Natural Language Inference (NLI) untuk mengevaluasi sebuah klaim berdasarkan sumber berita yang diberikan.
+
+KLAIM USER:
+"${claim}"
+
+SUMBER BERITA DARI INTERNET (Tavily):
+${sourceText}
+
+INSTRUKSI ANALISIS:
+1. Bandingkan KLAIM dengan SUMBER BERITA.
+2. Apakah sumber berita MENDUKUNG, MEMBANTAH, atau TIDAK RELEVAN dengan klaim?
+3. Jika klaim adalah hoaks dan sumber membantahnya, berarti klaim ini BERBAHAYA (Skor Tinggi).
+4. Jika klaim adalah artikel klarifikasi ("Cek Fakta: Hoaks Bansos...") dan sumber mendukung klarifikasi tersebut, berarti klaim ini AMAN (Skor Rendah).
+5. Jika tidak ada sumber, beri skor tinggi karena informasi tidak dapat diverifikasi.
+
+OUTPUT HARUS DALAM FORMAT JSON BERIKUT:
+{
+  "score": <angka 0-100. 0=Aman/Fakta, 100=Bahaya/Hoaks Murni>,
+  "level": <"rendah" atau "sedang" atau "tinggi">,
+  "reasons": [
+    "<Beri 1-2 kalimat alasan kuat berdasarkan analisis komparasi Anda>"
+  ]
+}
+`;
+
+    try {
+        const result = await model.generateContent(prompt);
+        const responseText = result.response.text();
+
+        // Parse hasil JSON dari AI
+        const parsedData = JSON.parse(responseText) as RiskResult;
+
+        console.log(">> HASIL ANALISA LLM:", parsedData);
+
+        return {
+            score: parsedData.score,
+            level: parsedData.level,
+            reasons: parsedData.reasons,
+        };
+
+    } catch (error) {
+        console.error("Gagal melakukan analisa LLM:", error);
+        // Fallback jika API AI sedang down/error
+        return {
+            score: 50,
+            level: "sedang",
+            reasons: ["Sistem AI gagal memproses analisis. Harap cek informasi ini secara manual."],
+        };
     }
-
-    // --- 1. Analisis Sentimen ---
-    const sentimentResult = sentiment.analyze(text, { language: 'id' });
-    console.log("Skor Sentimen:", sentimentResult.score);
-
-    if (sentimentResult.score < -2) {
-        // Jika terdeteksi gaya debunking, hukuman sentimen dikurangi (karena dia sedang mengutip hoax orang lain)
-        const penalty = isDebunkingStyle ? 10 : 30;
-        score += penalty;
-
-        if (!isDebunkingStyle) {
-            reasons.push(`Bahasa sangat provokatif/kasar (Sentimen: ${sentimentResult.score}).`);
-        }
-    } else if (sentimentResult.score < 0) {
-        score += 10;
-        reasons.push("Nada tulisan negatif.");
-    }
-
-    // --- 2. Cek Kata Sensasional ---
-    let sensationalCount = 0;
-    const upperText = text.toUpperCase();
-    SENSATIONAL_WORDS.forEach((word) => {
-        if (upperText.includes(word)) sensationalCount++;
-    });
-
-    if (sensationalCount > 0) {
-        // Jika gaya debunking, abaikan kata "HOAX" atau "PEMBOHONGAN" karena itu konteksnya meluruskan
-        if (isDebunkingStyle && (upperText.includes("HOAX") || upperText.includes("PEMBOHONGAN"))) {
-            sensationalCount = Math.max(0, sensationalCount - 1);
-        }
-
-        if (sensationalCount > 0) {
-            const penalty = Math.min(sensationalCount * 15, 45);
-            score += penalty;
-            reasons.push(`Ditemukan kata sensasional/clickbait.`);
-        }
-    }
-
-    // --- 3. Cek Konteks Uang ---
-    if (/(donasi|transfer|rekening|bank|bantu biaya|sumbangan)/i.test(text)) {
-        score += 20;
-        reasons.push("Indikasi permintaan uang/donasi.");
-    }
-
-    // --- 4. Faktor Sumber ---
-    if (!sourcesFound) {
-        score += 50;
-        reasons.push("Tidak ada sumber valid ditemukan.");
-    } else {
-        if (relevantSourceCount < 2) {
-            score += 10;
-            reasons.push("Sumber referensi sedikit.");
-        } else {
-            // Jika gaya debunking + ada sumber = SANGAT AMAN
-            if (isDebunkingStyle) {
-                score -= 50; // Super Safe
-                reasons.push("Validasi kuat: Artikel Cek Fakta didukung sumber kredibel.");
-            } else if (sentimentResult.score < -1) {
-                score -= 5;
-                reasons.push("Ada berita terkait, tapi narasi Anda terdeteksi bias.");
-            } else {
-                score -= 30;
-                reasons.push("Didukung oleh banyak sumber kredibel.");
-            }
-        }
-    }
-
-    // --- 5. Finalisasi ---
-    score = Math.max(0, Math.min(100, score));
-
-    let level: "rendah" | "sedang" | "tinggi" = "rendah";
-    if (score >= 65) level = "tinggi";
-    else if (score >= 30) level = "sedang";
-
-    // Safety Net
-    if (reasons.length === 0) {
-        reasons.push("Bahasa netral dan informatif.");
-        reasons.push("Tidak ada indikasi manipulasi konten.");
-    }
-
-    console.log("HASIL -> Skor:", score, "| Level:", level);
-    return { score, level, reasons };
 }

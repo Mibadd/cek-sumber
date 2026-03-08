@@ -41,7 +41,7 @@ export default function HistoryList({ items, onSelect, onClear }: HistoryListPro
                             onClick={() => onSelect(text)}
                             className="text-left bg-white/60 backdrop-blur-sm border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-300 px-4 py-2 rounded-xl transition-all duration-200 shadow-sm text-sm max-w-full"
                         >
-                            <span className="truncate block max-w-[250px]">{text}</span>
+                            <span className="truncate block max-w-62.5">{text}</span>
                         </motion.button>
                     ))}
                 </div>
