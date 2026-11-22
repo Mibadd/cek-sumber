@@ -1,173 +1,184 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Loader2, Sparkles, ArrowRight, ShieldAlert, Camera } from "lucide-react";
+import { ShieldAlert, X } from "lucide-react";
 import Header from "@/components/Header";
+import InputWorkbench from "@/components/InputWorkbench";
+import AnalysisTracker from "@/components/AnalysisTracker";
 import HistoryList from "@/components/HistoryList";
 import ResultPanel from "@/components/ResultPanel";
+import SourceDirectoryDrawer from "@/components/SourceDirectoryDrawer";
 import { useCheckFact } from "@/hooks/useCheckFact";
 import { useOCR } from "@/hooks/useOCR";
+import type { HistoryEntry } from "@/types/factCheck";
 
 export default function Home() {
   const [inputText, setInputText] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const resultAnchorRef = useRef<HTMLDivElement>(null);
 
-  const { loading, loadingText, result, error, history, checkFact, clearHistory } = useCheckFact();
-  const { scanImage, isScanning, scanError } = useOCR();
+  const factCheck = useCheckFact();
+  const ocr = useOCR();
 
-  // Handle pemilihan gambar untuk OCR
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    if (factCheck.result && resultAnchorRef.current) {
+      resultAnchorRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [factCheck.result]);
 
-    const text = await scanImage(file);
-    if (text) setInputText(text);
+  const headerStatus = factCheck.loading
+    ? "analyzing"
+    : ocr.isScanning
+    ? "scanning"
+    : "idle";
 
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+
+  const handleResetHome = () => {
+    factCheck.resetResult();
+    scrollToTop();
+  };
+
+  const handleSelectHistoryText = (text: string) => {
+    setInputText(text);
+    factCheck.resetResult();
+    scrollToTop();
+  };
+
+  const handleOpenCachedHistory = (entry: HistoryEntry) => {
+    setInputText(entry.text);
+    factCheck.openCachedResult(entry);
+  };
+
+  const handleNewCheck = () => {
+    setInputText("");
+    ocr.clearPreview();
+    factCheck.resetResult();
+    scrollToTop();
   };
 
   return (
-    <main className="min-h-screen bg-linear-to-br from-slate-50 via-white to-blue-50 text-slate-900 p-6 md:p-12 font-sans relative overflow-hidden">
+    <div className="min-h-screen bg-editorial-desk text-ink flex flex-col">
+      <Header
+        compact={Boolean(factCheck.result)}
+        status={headerStatus}
+        onOpenSources={() => setDrawerOpen(true)}
+        onResetHome={handleResetHome}
+      />
 
-      {/* Background decor */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 opacity-30 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-blue-200 rounded-full blur-3xl opacity-50"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-50"></div>
-      </div>
-
-      <div className="max-w-3xl mx-auto space-y-8 relative z-10">
-
-        <Header />
-
-        {/* Input area */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
-          className="bg-white/80 backdrop-blur-lg border border-white/50 rounded-2xl shadow-xl shadow-slate-200/50 p-6"
-        >
-          <div className="relative">
-            <textarea
-              className="w-full h-40 p-4 text-slate-700 text-lg placeholder-slate-400 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:outline-none resize-none transition-all duration-300"
-              placeholder={isScanning ? "Sedang membaca teks dari gambar..." : "Tempel teks berita atau upload screenshot..."}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              disabled={loading || isScanning}
-            />
-
-            {/* Hidden file input */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {/* Tombol upload gambar */}
-            <div className="absolute bottom-4 right-4 flex gap-2">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isScanning || loading}
-                className="flex items-center gap-2 text-xs font-semibold bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm disabled:opacity-50"
-              >
-                {isScanning ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Camera className="w-4 h-4" />
-                )}
-                {isScanning ? "Scanning..." : "Scan Gambar"}
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <Sparkles className="w-4 h-4 text-yellow-500" />
-              <span>AI-Powered Analysis</span>
-            </div>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => checkFact(inputText)}
-              disabled={loading || !inputText || isScanning}
-              className="w-full md:w-auto bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold py-3 px-8 rounded-xl shadow-lg shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <div className="flex items-center gap-2 min-w-35">
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <AnimatePresence mode="wait">
-                    <motion.span
-                      key={loadingText}
-                      initial={{ opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
-                      transition={{ duration: 0.2 }}
-                      className="inline-block w-40 text-left text-sm"
-                    >
-                      {loadingText}
-                    </motion.span>
-                  </AnimatePresence>
-                </div>
-              ) : (
-                <>
-                  <Search className="w-5 h-5" />
-                  <span>Cek Fakta</span>
-                  <ArrowRight className="w-4 h-4 opacity-70" />
-                </>
-              )}
-            </motion.button>
-          </div>
-
-          {/* OCR error */}
-          {scanError && (
-            <div className="mt-2 text-xs text-red-500 flex items-center gap-1">
-              <ShieldAlert className="w-3 h-3" /> {scanError}
-            </div>
-          )}
-        </motion.div>
-
-        {!result && (
-          <HistoryList
-            items={history}
-            onSelect={setInputText}
-            onClear={clearHistory}
-          />
-        )}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-7 sm:py-9 space-y-8">
+        <InputWorkbench
+          inputText={inputText}
+          setInputText={setInputText}
+          onSubmit={factCheck.checkFact}
+          loading={factCheck.loading}
+          ocr={ocr}
+          showSamples={!factCheck.result && !inputText.trim()}
+        />
 
         <AnimatePresence>
-          {error && (
+          {factCheck.error && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="p-4 bg-red-50 text-red-600 rounded-xl text-sm border border-red-100 flex items-center gap-2"
-            >
-              <ShieldAlert className="w-5 h-5" />
-              {error}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence mode="wait">
-          {result && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.5 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="p-4 rounded-xl bg-vermilion/8 border border-vermilion/30 text-vermilion text-sm flex items-start justify-between gap-3"
             >
-              <ResultPanel data={result} />
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold">
+                    Pemeriksaan tidak dapat diselesaikan
+                  </div>
+                  <p className="text-xs sm:text-sm text-vermilion/90 mt-0.5">
+                    {factCheck.error}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={factCheck.resetResult}
+                aria-label="Tutup pesan kesalahan"
+                className="p-1 rounded hover:bg-vermilion/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        <div className="mt-16 text-center text-slate-400 text-sm pb-8">
-          &copy; {new Date().getFullYear()} CekDulu • Dibangun dengan ❤️ oleh Tim CekDulu
+        <AnimatePresence>
+          {factCheck.loading && (
+            <AnalysisTracker
+              activeStepIndex={factCheck.activeStepIndex}
+              elapsedSeconds={factCheck.elapsedSeconds}
+              queryPreview={inputText}
+            />
+          )}
+        </AnimatePresence>
+
+        <div ref={resultAnchorRef} className="scroll-mt-20">
+          <AnimatePresence mode="wait">
+            {factCheck.result && !factCheck.loading && (
+              <ResultPanel
+                key={factCheck.result.id || factCheck.result.claim}
+                data={factCheck.result}
+                onNewCheck={handleNewCheck}
+                onReverify={() =>
+                  factCheck.checkFact(
+                    factCheck.result?.originalInput || inputText
+                  )
+                }
+              />
+            )}
+          </AnimatePresence>
         </div>
-      </div>
-    </main>
+
+        {!factCheck.loading && (
+          <HistoryList
+            items={factCheck.history}
+            onSelectText={handleSelectHistoryText}
+            onOpenCached={handleOpenCachedHistory}
+            onRemoveItem={factCheck.removeHistoryItem}
+            onClear={factCheck.clearHistory}
+          />
+        )}
+      </main>
+
+      <footer className="border-t border-rule bg-paper/80 mt-12">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-ink-muted">
+          <div className="flex items-center gap-2.5">
+            <span className="font-serif text-base font-bold text-ink">
+              CekDulu<span className="text-vermilion">.</span>
+            </span>
+            <span className="text-rule-strong">|</span>
+            <span>Meja Verifikasi Fakta & Silang Sumber Publik</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-faint">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="underline underline-offset-4 hover:text-ink transition-colors cursor-pointer"
+            >
+              Indeks Sumber
+            </button>
+            <span>•</span>
+            <span>Gunakan sebagai alat bantu verifikasi mandiri</span>
+            <span>•</span>
+            <span>&copy; {new Date().getFullYear()}</span>
+          </div>
+        </div>
+      </footer>
+
+      <SourceDirectoryDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      />
+    </div>
   );
 }

@@ -1,88 +1,143 @@
-import { useState, useEffect } from "react";
-import { ResultData } from "@/components/ResultPanel";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import {
+  clearHistoryStore,
+  deleteHistoryEntry,
+  getHistorySnapshot,
+  getServerHistorySnapshot,
+  saveHistoryResult,
+  subscribeHistoryStore,
+} from "@/lib/historyStore";
+import type { HistoryEntry, ResultData } from "@/types/factCheck";
 
-const LOADING_STEPS = [
-    "Menghubungkan ke server...",
-    "🕵️‍♂️ Menelusuri jejak digital...",
-    "📖 Membaca & memahami konteks...",
-    "🧠 Menganalisis sentimen bahasa...",
-    "📊 Mengkalkulasi skor risiko...",
-    "✨ Menyusun laporan akhir..."
-];
+export const PIPELINE_STAGES = [
+  {
+    id: "extract",
+    label: "Ekstraksi Inti Klaim",
+    detail: "Mengidentifikasi pernyataan faktual utama dari teks atau tautan",
+  },
+  {
+    id: "retrieve",
+    label: "Penelusuran Silang Sumber",
+    detail: "Mencari pembanding di kanal pemeriksa fakta, media, & instansi",
+  },
+  {
+    id: "rank",
+    label: "Pemeringkatan Kredibilitas",
+    detail: "Menilai bobot domain sumber terhadap indeks redaksi terpercaya",
+  },
+  {
+    id: "nli",
+    label: "Evaluasi NLI & Skor Risiko",
+    detail: "Membandingkan kesesuaian klaim terhadap bukti yang ditemukan",
+  },
+] as const;
+
+const MIN_INPUT_LENGTH = 5;
+
+function resolvePipelineStep(elapsedSeconds: number): number {
+  if (elapsedSeconds < 0.7) return 0;
+  if (elapsedSeconds < 2.2) return 1;
+  if (elapsedSeconds < 3.6) return 2;
+  return 3;
+}
 
 export function useCheckFact() {
-    const [loading, setLoading] = useState(false);
-    const [loadingText, setLoadingText] = useState(LOADING_STEPS[0]);
-    const [result, setResult] = useState<ResultData | null>(null);
-    const [error, setError] = useState("");
-    const [history, setHistory] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [result, setResult] = useState<ResultData | null>(null);
+  const [error, setError] = useState("");
 
-    // Load History on Mount
-    useEffect(() => {
-        const saved = localStorage.getItem("searchHistory");
-        if (saved) setHistory(JSON.parse(saved));
-    }, []);
+  const history = useSyncExternalStore(
+    subscribeHistoryStore,
+    getHistorySnapshot,
+    getServerHistorySnapshot
+  );
 
-    // Loading Animation Logic
-    useEffect(() => {
-        let interval: NodeJS.Timeout;
-        if (loading) {
-            let step = 0;
-            setLoadingText(LOADING_STEPS[0]);
-            interval = setInterval(() => {
-                step = (step + 1) % LOADING_STEPS.length;
-                setLoadingText(LOADING_STEPS[step]);
-            }, 800);
-        }
-        return () => clearInterval(interval);
-    }, [loading]);
+  useEffect(() => {
+    if (!loading) return;
 
-    const saveToHistory = (text: string) => {
-        const newHistory = [text, ...history.filter((h) => h !== text)].slice(0, 5);
-        setHistory(newHistory);
-        localStorage.setItem("searchHistory", JSON.stringify(newHistory));
-    };
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const secs = (Date.now() - startedAt) / 1000;
+      setElapsedSeconds(secs);
+      setActiveStepIndex(resolvePipelineStep(secs));
+    }, 100);
 
-    const clearHistory = () => {
-        setHistory([]);
-        localStorage.removeItem("searchHistory");
-    };
+    return () => clearInterval(timer);
+  }, [loading]);
 
-    const checkFact = async (inputText: string) => {
-        if (!inputText.trim()) return;
-        setLoading(true);
-        setError("");
-        setResult(null);
+  const openCachedResult = useCallback((entry: HistoryEntry) => {
+    if (!entry.result) return;
+    setError("");
+    setResult(entry.result);
+  }, []);
 
-        try {
-            const res = await fetch("/api/check", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ input: inputText }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Terjadi kesalahan server");
+  const resetResult = useCallback(() => {
+    setResult(null);
+    setError("");
+  }, []);
 
-            setResult(data);
-            saveToHistory(inputText);
-        } catch (err: unknown) {
-            if (err instanceof Error) {
-                setError(err.message);
-            } else {
-                setError("Gagal memproses permintaan");
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
+  const checkFact = useCallback(async (inputText: string) => {
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
 
-    return {
-        loading,
-        loadingText,
-        result,
-        error,
-        history,
-        checkFact,
-        clearHistory
-    };
+    if (trimmed.length < MIN_INPUT_LENGTH) {
+      setError(
+        `Masukkan minimal ${MIN_INPUT_LENGTH} karakter agar klaim dapat ditelusuri dengan akurat.`
+      );
+      return;
+    }
+
+    setLoading(true);
+    setActiveStepIndex(0);
+    setElapsedSeconds(0);
+    setError("");
+    setResult(null);
+
+    try {
+      const res = await fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: trimmed }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Terjadi kesalahan pada server verifikasi.");
+      }
+
+      const enriched: ResultData = {
+        ...data,
+        checkedAt: new Date().toISOString(),
+        originalInput: trimmed,
+      };
+
+      setResult(enriched);
+      saveHistoryResult(trimmed, enriched);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memproses permintaan verifikasi."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  return {
+    loading,
+    loadingText: PIPELINE_STAGES[activeStepIndex]?.label ?? "Memverifikasi...",
+    activeStepIndex,
+    elapsedSeconds,
+    result,
+    error,
+    history,
+    checkFact,
+    clearHistory: clearHistoryStore,
+    removeHistoryItem: deleteHistoryEntry,
+    openCachedResult,
+    resetResult,
+  };
 }

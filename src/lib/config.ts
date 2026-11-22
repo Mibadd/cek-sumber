@@ -1,25 +1,13 @@
-import domainWhitelist from "@/config/domainWhitelist.json";
 import sensationalWords from "@/config/sensationalWords.json";
+import { DOMAIN_CATALOG, TRUST_WEIGHT } from "@/lib/domainCatalog";
 
-// Daftar domain yang dipercaya untuk klasifikasi sumber
-export const WHITELIST = domainWhitelist as {
-    factcheck: string[];
-    government: string[];
-    news: string[];
-    graylist: string[];
-};
+export const WHITELIST = DOMAIN_CATALOG;
+export { TRUST_WEIGHT };
 
 // Kata sensasional untuk analisis teks
-export const SENSATIONAL = (sensationalWords as string[]).map((s) => s.toUpperCase());
-
-// Bobot kepercayaan tiap kategori domain
-export const TRUST_WEIGHT: Record<string, number> = {
-    factcheck: 1.0,
-    government: 0.9,
-    news: 0.8,
-    graylist: 0.3,
-    other: 0.1,
-};
+export const SENSATIONAL = (sensationalWords as string[]).map((s) =>
+  s.toUpperCase()
+);
 
 // Jumlah maksimal hasil pencarian yang diambil
 export const MAX_RESULTS = Number(process.env.MAX_RESULTS ?? 8);

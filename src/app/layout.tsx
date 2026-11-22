@@ -1,73 +1,79 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-// Konfigurasi font
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
-// Metadata SEO
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
-    default: "Cek Sumber & Konteks | Verifikasi Fakta Cepat",
-    template: "%s | Cek Sumber",
+    default: "CekDulu — Meja Verifikasi Fakta & Silang Sumber",
+    template: "%s | CekDulu",
   },
   description:
-    "Aplikasi AI untuk mendeteksi potensi hoax, cek fakta, dan analisis konteks berita secara otomatis dan real-time.",
-
+    "Verifikasi klaim viral, pesan berantai, tautan berita, dan tangkapan layar secara cepat melalui silang sumber media kredibel dan pemeriksa fakta.",
   keywords: [
     "cek fakta",
-    "hoax buster",
     "verifikasi berita",
-    "anti hoax",
-    "AI news analysis",
+    "anti hoaks",
+    "silang sumber",
+    "cek sumber",
+    "turnbackhoax",
   ],
-
-  authors: [{ name: "Nama Anda", url: "https://github.com/username-anda" }],
-  creator: "Nama Anda",
-
   openGraph: {
-    title: "Cek Sumber & Konteks",
-    description: "Jangan asal share! Cek dulu kebenaran berita viral di sini.",
+    title: "CekDulu — Meja Verifikasi Fakta & Silang Sumber",
+    description:
+      "Periksa sebelum menyebar. Analisis klaim viral dengan pembanding sumber terverifikasi.",
     url: "https://cek-sumber.vercel.app",
-    siteName: "Cek Sumber",
+    siteName: "CekDulu",
     locale: "id_ID",
     type: "website",
   },
-
   twitter: {
     card: "summary_large_image",
-    title: "Cek Sumber & Konteks",
-    description: "Analisis risiko berita viral dalam hitungan detik.",
+    title: "CekDulu — Meja Verifikasi Fakta",
+    description: "Analisis risiko klaim viral dan silang sumber kredibel dalam hitungan detik.",
   },
-
   icons: {
     icon: "/icon.jpg",
   },
-
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
   ),
 };
 
-// Root layout aplikasi
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
+    <html
+      lang="id"
+      className={`${newsreader.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
       <body
         suppressHydrationWarning={true}
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className="font-sans bg-paper text-ink antialiased selection:bg-[#C83E2B]/15 selection:text-[#151412]"
       >
         {children}
       </body>

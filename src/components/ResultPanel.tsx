@@ -1,248 +1,257 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
-    AlertTriangle,
-    CheckCircle,
-    Info,
-    ExternalLink,
-    FileText,
-    Check,
-    Copy,
-    BadgeCheck
+  AlertTriangle,
+  CheckCircle2,
+  ShieldAlert,
+  Check,
+  Copy,
+  RotateCcw,
+  Scale,
+  Highlighter,
+  FileSearch,
 } from "lucide-react";
+import { findSensationalMatches, splitTextByTriggers } from "@/lib/forensics";
+import { formatShareSummary, getVerdictPresentation } from "@/lib/verdict";
+import type { ResultData, RiskTone } from "@/types/factCheck";
+import RiskDial from "@/components/result/RiskDial";
+import SourcesBoard from "@/components/result/SourcesBoard";
+import VerificationChecklist from "@/components/result/VerificationChecklist";
 
-export type RiskData = {
-    level: string;
-    score: number;
-    reasons: string[];
+interface ResultPanelProps {
+  data: ResultData;
+  onNewCheck?: () => void;
+  onReverify?: () => void;
+}
+
+const VERDICT_ICONS: Record<RiskTone, typeof ShieldAlert> = {
+  high: ShieldAlert,
+  medium: AlertTriangle,
+  low: CheckCircle2,
 };
 
-export type SourceData = {
-    url: string;
-    category: string;
-    domain: string;
-    relevanceScore: number;
-    title: string;
-    snippet: string;
-};
+export default function ResultPanel({
+  data,
+  onNewCheck,
+  onReverify,
+}: ResultPanelProps) {
+  const [copied, setCopied] = useState(false);
+  const [highlightTriggers, setHighlightTriggers] = useState(true);
 
-export type ResultData = {
-    claim: string;
-    risk: RiskData;
-    sources: SourceData[];
-    tips: string[];
-};
+  const verdict = getVerdictPresentation(data.risk.level);
+  const VerdictIcon = VERDICT_ICONS[verdict.tone];
 
-type Props = { data: ResultData };
+  const claimTriggers = useMemo(
+    () => findSensationalMatches(data.claim),
+    [data.claim]
+  );
 
-const container = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: { staggerChildren: 0.1 }
-    }
-};
+  const claimSegments = useMemo(
+    () =>
+      highlightTriggers && claimTriggers.length > 0
+        ? splitTextByTriggers(data.claim)
+        : [{ text: data.claim, highlighted: false }],
+    [data.claim, highlightTriggers, claimTriggers.length]
+  );
 
-const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
-};
+  const handleCopy = () => {
+    navigator.clipboard.writeText(formatShareSummary(data));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2200);
+  };
 
-export default function ResultPanel({ data }: Props) {
-    const [copied, setCopied] = useState(false);
+  const dossierCode = data.id
+    ? data.id.replace(/^chk_/i, "CHK-").slice(0, 14)
+    : "CHK-LAPORAN";
 
-    const isHighRisk = data.risk.level === 'tinggi';
-    const isMediumRisk = data.risk.level === 'sedang';
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-6"
+    >
+      {/* MAIN VERDICT DOSSIER SHEET */}
+      <div className="rounded-xl bg-paper-card border border-rule-strong shadow-dossier overflow-hidden">
+        <div className={`h-1.5 w-full ${verdict.topBarClass}`} />
 
-    const bgTheme = isHighRisk ? "bg-red-50" : isMediumRisk ? "bg-yellow-50" : "bg-emerald-50";
-    const borderTheme = isHighRisk ? "border-red-200" : isMediumRisk ? "border-yellow-200" : "border-emerald-200";
-    const textTheme = isHighRisk ? "text-red-700" : isMediumRisk ? "text-yellow-700" : "text-emerald-700";
+        {/* Metadata & Actions Bar */}
+        <div className="px-5 sm:px-6 py-3 border-b border-rule bg-paper/70 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-ink-muted">
+            <span className="font-semibold text-ink tracking-wider">
+              DOSSIER #{dossierCode}
+            </span>
+            <span className="text-rule-strong">•</span>
+            <span className="uppercase">
+              TIPE: {data.inputType === "url" ? "TAUTAN URL" : "KLAIM TEKS"}
+            </span>
+            {typeof data.remainingLimit === "number" && (
+              <>
+                <span className="text-rule-strong hidden sm:inline">•</span>
+                <span className="hidden sm:inline">
+                  KUOTA TERSISA: {data.remainingLimit}
+                </span>
+              </>
+            )}
+          </div>
 
-    const handleCopy = () => {
-        const icon = isHighRisk ? "🔴" : isMediumRisk ? "🟡" : "🟢";
-        const textToCopy = `
-${icon} *Hasil Cek Fakta CekDulu* ${icon}
+          <div className="flex items-center gap-2">
+            {onReverify && (
+              <button
+                type="button"
+                onClick={onReverify}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-rule bg-paper-card text-xs font-medium text-ink-secondary hover:text-ink hover:border-ink transition-colors cursor-pointer"
+                title="Jalankan ulang pengecekan pada klaim ini"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Cek Ulang</span>
+              </button>
+            )}
 
-📝 *Klaim:* "${data.claim}"
-📊 *Status:* ${data.risk.level.toUpperCase()} (Skor: ${data.risk.score}/100)
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                copied
+                  ? "bg-forest text-paper-card border border-forest"
+                  : "bg-ink text-paper-card border border-ink hover:bg-vermilion hover:border-vermilion"
+              }`}
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Disalin ke Clipboard</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Salin Ringkasan</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
 
-🔍 *Analisis:*
-${data.risk.reasons.map(r => `- ${r}`).join('\n')}
+        {/* Verdict Hero Grid */}
+        <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="md:col-span-7 space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono text-[11px] font-semibold uppercase tracking-wider ${verdict.badgeClass}`}
+              >
+                <VerdictIcon className="w-3.5 h-3.5" />
+                Tingkat Risiko: {data.risk.level}
+              </span>
 
-💡 *Saran:*
-${data.tips[0]}
+              <motion.div
+                initial={{ opacity: 0, scale: 1.55, rotate: -14 }}
+                animate={{ opacity: 1, scale: 1, rotate: -4 }}
+                transition={{
+                  delay: 0.25,
+                  type: "spring",
+                  stiffness: 380,
+                  damping: 20,
+                }}
+                className={`stamp-frame px-2.5 py-0.5 rounded-sm font-mono text-[10px] font-bold tracking-[0.2em] uppercase select-none ${verdict.stampClass}`}
+              >
+                {verdict.stamp}
+              </motion.div>
+            </div>
 
-🔗 *Cek sendiri di:* https://cekdulu-psi.vercel.app/
-`.trim();
+            <h2 className="font-serif text-2xl sm:text-[1.85rem] font-semibold leading-tight text-ink">
+              {verdict.headline}
+            </h2>
 
-        navigator.clipboard.writeText(textToCopy);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
+            <p className="text-sm text-ink-secondary leading-relaxed">
+              {verdict.subline}
+            </p>
+          </div>
 
-    return (
-        <motion.div
-            variants={container}
-            initial="hidden"
-            animate="show"
-            className="mt-8 space-y-6"
-        >
-            {/* Kartu Klaim */}
-            <motion.div variants={item} className="rounded-2xl border bg-white p-6 shadow-sm relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                <div className="flex items-start gap-3">
-                    <div className="p-2 bg-blue-50 rounded-lg shrink-0">
-                        <FileText className="w-5 h-5 text-blue-600" />
-                    </div>
-                    <div>
-                        <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Inti Klaim</div>
-                        <div className="text-lg font-medium text-slate-900 leading-relaxed">&ldquo;{data.claim}&rdquo;</div>
-                    </div>
-                </div>
-            </motion.div>
+          <div className="md:col-span-5 md:border-l md:border-rule md:pl-6 flex justify-center">
+            <RiskDial score={data.risk.score} strokeHex={verdict.strokeHex} />
+          </div>
+        </div>
 
-            {/* Kartu Risiko */}
-            <motion.div variants={item} className={`rounded-2xl border p-6 shadow-sm ${bgTheme} ${borderTheme}`}>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg bg-white/60 shadow-sm ${textTheme}`}>
-                            {isHighRisk ? <AlertTriangle className="w-6 h-6" /> : <CheckCircle className="w-6 h-6" />}
-                        </div>
-                        <div>
-                            <div className="text-sm font-semibold opacity-70 uppercase tracking-wider">Tingkat Risiko</div>
-                            <div className={`text-2xl font-bold capitalize ${textTheme}`}>
-                                {data.risk.level}
-                            </div>
-                        </div>
-                    </div>
+        {/* Extracted Claim Pull-Quote */}
+        <div className="px-5 sm:px-7 py-5 border-t border-rule bg-paper/55">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted flex items-center gap-1.5">
+              <FileSearch className="w-3.5 h-3.5 text-ink" />
+              Inti Klaim yang Diuji
+            </span>
 
-                    <button
-                        onClick={handleCopy}
-                        className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-wide transition-all shadow-sm w-full sm:w-auto ${copied
-                            ? "bg-green-600 text-white scale-105"
-                            : "bg-white/80 text-slate-600 hover:bg-white hover:text-blue-600 border border-slate-200 hover:border-blue-300 hover:shadow-md active:scale-95"
-                            }`}
-                    >
-                        {copied ? (
-                            <>
-                                <Check className="w-4 h-4" />
-                                Tersalin!
-                            </>
-                        ) : (
-                            <>
-                                <Copy className="w-4 h-4" />
-                                Salin Hasil
-                            </>
-                        )}
-                    </button>
-                </div>
+            {claimTriggers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setHighlightTriggers((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono text-[10px] transition-colors cursor-pointer ${
+                  highlightTriggers
+                    ? "bg-vermilion/10 border-vermilion/30 text-vermilion"
+                    : "bg-paper-card border-rule text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Highlighter className="w-3 h-3" />
+                <span>
+                  {highlightTriggers ? "Sorotan pemicu aktif" : "Sorot kata pemicu"} (
+                  {claimTriggers.length})
+                </span>
+              </button>
+            )}
+          </div>
 
-                <div className="w-full mb-6">
-                    <div className="flex justify-between text-xs font-medium mb-1 opacity-70">
-                        <span>Aman</span>
-                        <span>Bahaya</span>
-                    </div>
-                    <div className="h-4 w-full bg-white/50 rounded-full overflow-hidden shadow-inner">
-                        <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${data.risk.score}%` }}
-                            transition={{ duration: 1, ease: "easeOut" }}
-                            className={`h-full rounded-full ${isHighRisk ? "bg-linear-to-r from-red-400 to-red-600" :
-                                isMediumRisk ? "bg-linear-to-r from-yellow-400 to-orange-500" :
-                                    "bg-linear-to-r from-emerald-400 to-emerald-600"
-                                }`}
-                        />
-                    </div>
-                    <div className="text-right text-sm font-bold mt-1.5 opacity-80">{data.risk.score}/100</div>
-                </div>
+          <blockquote className="relative pl-5 border-l-2 border-ink">
+            <p className="font-serif text-lg sm:text-xl leading-relaxed text-ink">
+              &ldquo;
+              {claimSegments.map((seg, idx) =>
+                seg.highlighted ? (
+                  <mark
+                    key={idx}
+                    className="px-1 py-0.5 rounded bg-vermilion/15 text-vermilion not-italic font-medium border-b border-vermilion/40"
+                  >
+                    {seg.text}
+                  </mark>
+                ) : (
+                  <span key={idx}>{seg.text}</span>
+                )
+              )}
+              &rdquo;
+            </p>
+          </blockquote>
+        </div>
 
-                <div className="bg-white/60 rounded-xl p-4 backdrop-blur-sm">
-                    <ul className="space-y-2">
-                        {data.risk.reasons.map((r, i) => (
-                            <li key={i} className="flex items-start gap-2 text-sm text-slate-700">
-                                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${isHighRisk ? "bg-red-500" : "bg-emerald-500"}`}></span>
-                                <span>{r}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            </motion.div>
+        {/* Forensic Analysis Reasons */}
+        <div className="px-5 sm:px-7 py-5 border-t border-rule space-y-3">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em] text-ink-muted">
+            <Scale className="w-3.5 h-3.5 text-ink" />
+            <span>Catatan Analisis Silang (NLI)</span>
+          </div>
 
-            {/* Kartu Sumber (DENGAN CENTANG BIRU) */}
-            <motion.div variants={item} className="space-y-4">
-                <div className="flex items-center gap-2 text-slate-900 font-semibold px-1">
-                    <Info className="w-5 h-5 text-blue-600" />
-                    <h3>Sumber Referensi</h3>
-                </div>
-                <div className="grid gap-3">
-                    {data.sources.map((s, i) => {
-                        const isTrusted = ['factcheck', 'government', 'news'].includes(s.category);
+          <div className="space-y-2.5">
+            {data.risk.reasons.map((reason, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.15 + idx * 0.08 }}
+                className="flex items-start gap-3.5 p-3.5 rounded-lg bg-paper border border-rule"
+              >
+                <span className="font-mono text-xs font-semibold text-ink-muted bg-paper-card border border-rule px-2 py-0.5 rounded shrink-0">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+                <p className="text-sm leading-relaxed text-ink-secondary">{reason}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
 
-                        return (
-                            <motion.a
-                                key={i}
-                                href={s.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                whileHover={{ scale: 1.01, x: 4 }}
-                                className="group block rounded-xl border bg-white p-4 hover:border-blue-300 hover:shadow-md transition-all duration-200"
-                            >
-                                <div className="flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${s.category === 'factcheck' ? 'bg-indigo-100 text-indigo-700' :
-                                            s.category === 'government' ? 'bg-emerald-100 text-emerald-700' :
-                                                s.category === 'news' ? 'bg-blue-100 text-blue-700' :
-                                                    'bg-slate-100 text-slate-600'
-                                            }`}>
-                                            {s.category}
-                                        </span>
-
-                                        {/* TAMPILKAN CENTANG BIRU JIKA TERPERCAYA */}
-                                        {isTrusted && (
-                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">
-                                                <BadgeCheck className="w-3 h-3 fill-blue-100 text-blue-600" />
-                                                Verified
-                                            </span>
-                                        )}
-                                    </div>
-                                    <ExternalLink className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
-                                </div>
-                                <h4 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors mb-1 line-clamp-1 flex items-center gap-1">
-                                    {s.title}
-                                </h4>
-                                <div className="text-xs text-slate-400 mb-2 font-mono">{s.domain} • Relevansi {s.relevanceScore}%</div>
-                                <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                                    {s.snippet}
-                                </p>
-                            </motion.a>
-                        );
-                    })}
-                    {data.sources.length === 0 && (
-                        <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
-                            <p className="text-slate-500">Tidak ditemukan sumber kredibel yang relevan.</p>
-                        </div>
-                    )}
-                </div>
-            </motion.div>
-
-            {/* Kartu Tips */}
-            <motion.div variants={item} className="rounded-2xl border bg-slate-50 p-6">
-                <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
-                    💡 Langkah Verifikasi
-                </h3>
-                <ol className="space-y-3">
-                    {data.tips.map((t, i) => (
-                        <li key={i} className="flex gap-3 text-sm text-slate-700">
-                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-white border font-bold text-xs shrink-0 shadow-sm">
-                                {i + 1}
-                            </span>
-                            <span className="pt-0.5">{t}</span>
-                        </li>
-                    ))}
-                </ol>
-            </motion.div>
-        </motion.div>
-    );
+      {/* LOWER TWO-COLUMN GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <SourcesBoard sources={data.sources} />
+        <VerificationChecklist tips={data.tips} onNewCheck={onNewCheck} />
+      </div>
+    </motion.article>
+  );
 }
