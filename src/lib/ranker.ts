@@ -7,7 +7,7 @@ export type CategorizedSource = SearchResult & {
     relevanceScore: number;
 };
 
-// Ekstrak domain dari URL
+// Helper untuk ekstrak domain bersih (misal: "m.detik.com" -> "detik.com")
 function getDomain(urlStr: string): string {
     try {
         const hostname = new URL(urlStr).hostname.toLowerCase();
@@ -17,7 +17,7 @@ function getDomain(urlStr: string): string {
     }
 }
 
-// Cek apakah domain termasuk dalam daftar tertentu
+// Cek apakah domain cocok dengan daftar whitelist
 function matchDomain(domain: string, list: string[]): boolean {
     return list.some((item) => domain === item || domain.endsWith(`.${item}`));
 }
@@ -31,7 +31,7 @@ export function rankAndFilter(
         const domain = getDomain(res.url);
         let category: CategorizedSource["category"] = "other";
 
-        // Tentukan kategori berdasarkan whitelist
+        // 1. Tentukan Kategori berdasarkan Whitelist
         if (matchDomain(domain, WHITELIST.factcheck)) {
             category = "factcheck";
         } else if (matchDomain(domain, WHITELIST.government)) {
@@ -42,8 +42,15 @@ export function rankAndFilter(
             category = "graylist";
         }
 
-        // Hitung skor berdasarkan kredibilitas domain
+        // 2. Hitung Skor Relevansi (Sederhana untuk MVP)
+        // Base score dari kredibilitas domain
         const score = (TRUST_WEIGHT[category] || 0.1) * 100;
+
+        // Boost jika judul mengandung kata kunci dari klaim (opsional)
+        // const claimKeywords = claim.split(" ").filter(w => w.length > 4);
+        // const titleLower = res.title.toLowerCase();
+        // const matchCount = claimKeywords.reduce((acc, k) => acc + (titleLower.includes(k.toLowerCase()) ? 1 : 0), 0);
+        // score += matchCount * 5; 
 
         return {
             ...res,
@@ -53,8 +60,9 @@ export function rankAndFilter(
         };
     });
 
-    // Urutkan berdasarkan skor
+    // 3. Urutkan: Kategori Terpercaya Dulu -> Lalu Skor Tertinggi
     categorized.sort((a, b) => b.relevanceScore - a.relevanceScore);
 
+    // 4. Potong sesuai limit
     return categorized.slice(0, max);
 }

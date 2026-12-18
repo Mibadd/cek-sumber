@@ -13,6 +13,8 @@ export class TavilyProvider implements SearchProvider {
             body: JSON.stringify({
                 query,
                 max_results: maxResults,
+                // include_answer: false,  // kita cuma butuh hasil web, bukan jawaban AI
+                // search_depth: "basic"   // opsional
             }),
         });
 
@@ -31,7 +33,6 @@ export class TavilyProvider implements SearchProvider {
             snippet?: unknown;
         };
 
-        // Normalisasi hasil dari Tavily ke format SearchResult
         return (results as TavilyResult[])
             .filter((r) => r?.url && r?.title)
             .map(

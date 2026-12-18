@@ -1,17 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import {
-    AlertTriangle,
-    CheckCircle,
-    Info,
-    ExternalLink,
-    FileText,
-    Check,
-    Copy,
-    BadgeCheck
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Copy, ExternalLink, MessageCircle, RotateCcw } from "lucide-react";
 
 export type RiskData = {
     level: string;
@@ -35,214 +25,247 @@ export type ResultData = {
     tips: string[];
 };
 
-type Props = { data: ResultData };
+type Props = { data: ResultData; onReset: () => void };
 
-const container = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: { staggerChildren: 0.1 }
-    }
+const VERDICTS = {
+    tinggi: {
+        cap: "Risiko tinggi",
+        saran: "Jangan diteruskan dulu.",
+        text: "text-bahaya",
+        bar: "bg-bahaya",
+        bg: "bg-red-50",
+        icon: "🔴",
+    },
+    sedang: {
+        cap: "Risiko sedang",
+        saran: "Periksa lagi sebelum membagikan.",
+        text: "text-waspada",
+        bar: "bg-amber-500",
+        bg: "bg-amber-50",
+        icon: "🟡",
+    },
+    rendah: {
+        cap: "Risiko rendah",
+        saran: "Tetap baca sumbernya sebelum membagikan.",
+        text: "text-aman",
+        bar: "bg-aman",
+        bg: "bg-emerald-50",
+        icon: "🟢",
+    },
 };
 
-const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
+const CATEGORIES: Record<string, { label: string; style: string }> = {
+    factcheck: { label: "Pemeriksa fakta", style: "bg-stabilo text-tinta" },
+    government: { label: "Situs pemerintah", style: "bg-emerald-100 text-aman" },
+    news: { label: "Media berita", style: "bg-blue-100 text-kobalt-tua" },
+    graylist: { label: "Blog atau media sosial", style: "bg-amber-100 text-waspada" },
+    other: { label: "Situs lain", style: "bg-slate-100 text-redup" },
 };
 
-export default function ResultPanel({ data }: Props) {
-    const [copied, setCopied] = useState(false);
+export default function ResultPanel({ data, onReset }: Props) {
+    const [copied, setCopied] = useState<"ok" | "gagal" | null>(null);
 
-    const isHighRisk = data.risk.level === 'tinggi';
-    const isMediumRisk = data.risk.level === 'sedang';
+    const verdict = VERDICTS[data.risk.level as keyof typeof VERDICTS] ?? VERDICTS.sedang;
+    const score = Math.min(100, Math.max(0, data.risk.score));
 
-    const bgTheme = isHighRisk ? "bg-red-50" : isMediumRisk ? "bg-yellow-50" : "bg-emerald-50";
-    const borderTheme = isHighRisk ? "border-red-200" : isMediumRisk ? "border-yellow-200" : "border-emerald-200";
-    const textTheme = isHighRisk ? "text-red-700" : isMediumRisk ? "text-yellow-700" : "text-emerald-700";
+    // Angka skor berjalan dari 0, seiring garisnya terisi
+    const [shownScore, setShownScore] = useState(0);
+    useEffect(() => {
+        const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900;
+        const start = performance.now();
+        let frame = requestAnimationFrame(function tick(now) {
+            const t = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+            setShownScore(Math.round(score * (1 - (1 - t) ** 3)));
+            if (t < 1) frame = requestAnimationFrame(tick);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [score]);
 
-    const handleCopy = () => {
-        const icon = isHighRisk ? "🔴" : isMediumRisk ? "🟡" : "🟢";
-        const textToCopy = `
-${icon} *Hasil Cek Fakta CekDulu* ${icon}
+    const [filter, setFilter] = useState<string | null>(null);
+    const categories = [...new Set(data.sources.map((s) => (s.category in CATEGORIES ? s.category : "other")))];
+    const sources = filter
+        ? data.sources.filter((s) => (s.category in CATEGORIES ? s.category : "other") === filter)
+        : data.sources;
 
-📝 *Klaim:* "${data.claim}"
-📊 *Status:* ${data.risk.level.toUpperCase()} (Skor: ${data.risk.score}/100)
+    const [checked, setChecked] = useState<string[]>([]);
 
-🔍 *Analisis:*
-${data.risk.reasons.map(r => `- ${r}`).join('\n')}
+    const shareText = () =>
+        [
+            `${verdict.icon} *Hasil Cek Fakta CekDulu*`,
+            `📝 *Klaim:* "${data.claim}"`,
+            `📊 *Status:* ${verdict.cap} (skor ${score}/100)`,
+            `🔍 *Analisis:*\n${data.risk.reasons.map((r) => `- ${r}`).join("\n")}`,
+            data.sources[0] ? `📰 *Sumber:* ${data.sources[0].url}` : "",
+            `💡 *Saran:* ${data.tips[0]}`,
+            "🔗 *Cek sendiri di:* https://cekdulu-psi.vercel.app/",
+        ]
+            .filter(Boolean)
+            .join("\n\n");
 
-💡 *Saran:*
-${data.tips[0]}
-
-🔗 *Cek sendiri di:* https://cekdulu-psi.vercel.app/
-`.trim();
-
-        navigator.clipboard.writeText(textToCopy);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+    const handleCopy = async () => {
+        try {
+            await navigator.clipboard.writeText(shareText());
+            setCopied("ok");
+        } catch {
+            setCopied("gagal");
+        }
+        setTimeout(() => setCopied(null), 2500);
     };
 
+    const actionStyle =
+        "flex min-h-11 items-center justify-center gap-2 rounded-xl border border-tinta/15 bg-white px-4 text-sm font-bold hover:border-kobalt hover:text-kobalt";
+
     return (
-        <motion.div
-            variants={container}
-            initial="hidden"
-            animate="show"
-            className="mt-8 space-y-6"
-        >
-            {/* Kartu Klaim */}
-            <motion.div variants={item} className="rounded-2xl border bg-white p-6 shadow-sm relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                <div className="flex items-start gap-3">
-                    <div className="p-2 bg-blue-50 rounded-lg shrink-0">
-                        <FileText className="w-5 h-5 text-blue-600" />
+        <div className="space-y-10">
+            <section aria-labelledby="judul-vonis" className={`rounded-3xl p-5 sm:p-8 ${verdict.bg}`}>
+                <h2
+                    id="judul-vonis"
+                    className={`cap inline-block rounded-xl border-4 border-double border-current px-4 py-2 font-display text-3xl font-extrabold sm:text-4xl ${verdict.text}`}
+                >
+                    {verdict.cap}
+                </h2>
+                <p className="mt-5 text-xl font-bold">{verdict.saran}</p>
+
+                <div className="mt-4">
+                    <div
+                        role="meter"
+                        aria-label="Skor risiko"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={score}
+                        className="h-3 overflow-hidden rounded-full bg-white"
+                    >
+                        <div className={`h-full rounded-full ${verdict.bar}`} style={{ width: `${shownScore}%` }} />
                     </div>
-                    <div>
-                        <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1">Inti Klaim</div>
-                        <div className="text-lg font-medium text-slate-900 leading-relaxed">&ldquo;{data.claim}&rdquo;</div>
+                    <div className="mt-1.5 flex justify-between text-sm text-redup">
+                        <span>Aman</span>
+                        <span className="font-bold text-tinta">Skor {shownScore} dari 100</span>
+                        <span>Berbahaya</span>
                     </div>
                 </div>
-            </motion.div>
 
-            {/* Kartu Risiko */}
-            <motion.div variants={item} className={`rounded-2xl border p-6 shadow-sm ${bgTheme} ${borderTheme}`}>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg bg-white/60 shadow-sm ${textTheme}`}>
-                            {isHighRisk ? <AlertTriangle className="w-6 h-6" /> : <CheckCircle className="w-6 h-6" />}
-                        </div>
-                        <div>
-                            <div className="text-sm font-semibold opacity-70 uppercase tracking-wider">Tingkat Risiko</div>
-                            <div className={`text-2xl font-bold capitalize ${textTheme}`}>
-                                {data.risk.level}
-                            </div>
-                        </div>
-                    </div>
+                <ul className="mt-5 list-disc space-y-2 pl-5 leading-relaxed">
+                    {data.risk.reasons.map((r, i) => (
+                        <li key={i}>{r}</li>
+                    ))}
+                </ul>
 
-                    <button
-                        onClick={handleCopy}
-                        className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-wide transition-all shadow-sm w-full sm:w-auto ${copied
-                            ? "bg-green-600 text-white scale-105"
-                            : "bg-white/80 text-slate-600 hover:bg-white hover:text-blue-600 border border-slate-200 hover:border-blue-300 hover:shadow-md active:scale-95"
-                            }`}
+                <figure className="mt-6">
+                    <figcaption className="mb-1.5 text-sm font-semibold text-redup">Klaim yang diperiksa</figcaption>
+                    <blockquote className="rounded-2xl rounded-tl-sm bg-white p-4 leading-relaxed wrap-break-word">
+                        {data.claim}
+                    </blockquote>
+                </figure>
+
+                <div className="mt-6 grid gap-2 sm:flex sm:flex-wrap">
+                    <a
+                        href={`https://wa.me/?text=${encodeURIComponent(shareText())}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={actionStyle}
                     >
-                        {copied ? (
-                            <>
-                                <Check className="w-4 h-4" />
-                                Tersalin!
-                            </>
-                        ) : (
-                            <>
-                                <Copy className="w-4 h-4" />
-                                Salin Hasil
-                            </>
-                        )}
+                        <MessageCircle aria-hidden className="size-4" />
+                        Kirim ke WhatsApp
+                    </a>
+                    <button type="button" onClick={handleCopy} className={actionStyle}>
+                        {copied === "ok" ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+                        <span aria-live="polite">
+                            {copied === "ok" ? "Hasil tersalin" : copied === "gagal" ? "Gagal menyalin" : "Salin hasil"}
+                        </span>
+                    </button>
+                    <button type="button" onClick={onReset} className={actionStyle}>
+                        <RotateCcw aria-hidden className="size-4" />
+                        Cek kabar lain
                     </button>
                 </div>
+            </section>
 
-                <div className="w-full mb-6">
-                    <div className="flex justify-between text-xs font-medium mb-1 opacity-70">
-                        <span>Aman</span>
-                        <span>Bahaya</span>
-                    </div>
-                    <div className="h-4 w-full bg-white/50 rounded-full overflow-hidden shadow-inner">
-                        <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${data.risk.score}%` }}
-                            transition={{ duration: 1, ease: "easeOut" }}
-                            className={`h-full rounded-full ${isHighRisk ? "bg-linear-to-r from-red-400 to-red-600" :
-                                isMediumRisk ? "bg-linear-to-r from-yellow-400 to-orange-500" :
-                                    "bg-linear-to-r from-emerald-400 to-emerald-600"
-                                }`}
-                        />
-                    </div>
-                    <div className="text-right text-sm font-bold mt-1.5 opacity-80">{data.risk.score}/100</div>
-                </div>
+            <section aria-labelledby="judul-sumber">
+                <h2 id="judul-sumber" className="font-display text-2xl font-bold">
+                    Baca sumbernya
+                </h2>
 
-                <div className="bg-white/60 rounded-xl p-4 backdrop-blur-sm">
-                    <ul className="space-y-2">
-                        {data.risk.reasons.map((r, i) => (
-                            <li key={i} className="flex items-start gap-2 text-sm text-slate-700">
-                                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${isHighRisk ? "bg-red-500" : "bg-emerald-500"}`}></span>
-                                <span>{r}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            </motion.div>
-
-            {/* Kartu Sumber (DENGAN CENTANG BIRU) */}
-            <motion.div variants={item} className="space-y-4">
-                <div className="flex items-center gap-2 text-slate-900 font-semibold px-1">
-                    <Info className="w-5 h-5 text-blue-600" />
-                    <h3>Sumber Referensi</h3>
-                </div>
-                <div className="grid gap-3">
-                    {data.sources.map((s, i) => {
-                        const isTrusted = ['factcheck', 'government', 'news'].includes(s.category);
-
-                        return (
-                            <motion.a
-                                key={i}
-                                href={s.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                whileHover={{ scale: 1.01, x: 4 }}
-                                className="group block rounded-xl border bg-white p-4 hover:border-blue-300 hover:shadow-md transition-all duration-200"
+                {categories.length > 1 && (
+                    <div role="group" aria-label="Saring sumber" className="mt-3 flex flex-wrap gap-2">
+                        {[null, ...categories].map((key) => (
+                            <button
+                                key={key ?? "semua"}
+                                type="button"
+                                aria-pressed={filter === key}
+                                onClick={() => setFilter(key)}
+                                className="min-h-11 rounded-full border border-garis bg-white px-4 text-sm font-semibold hover:border-kobalt aria-pressed:border-kobalt aria-pressed:bg-kobalt aria-pressed:text-white"
                             >
-                                <div className="flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${s.category === 'factcheck' ? 'bg-indigo-100 text-indigo-700' :
-                                            s.category === 'government' ? 'bg-emerald-100 text-emerald-700' :
-                                                s.category === 'news' ? 'bg-blue-100 text-blue-700' :
-                                                    'bg-slate-100 text-slate-600'
-                                            }`}>
-                                            {s.category}
-                                        </span>
+                                {key ? CATEGORIES[key].label : "Semua"}{" "}
+                                <span className="tabular-nums opacity-70">
+                                    {key
+                                        ? data.sources.filter((s) => (s.category in CATEGORIES ? s.category : "other") === key).length
+                                        : data.sources.length}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                )}
 
-                                        {/* TAMPILKAN CENTANG BIRU JIKA TERPERCAYA */}
-                                        {isTrusted && (
-                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full border border-blue-100">
-                                                <BadgeCheck className="w-3 h-3 fill-blue-100 text-blue-600" />
-                                                Verified
+                {data.sources.length === 0 ? (
+                    <p className="mt-3 rounded-2xl border border-dashed border-garis bg-white p-6 text-redup">
+                        Belum ada sumber yang cocok. Coba tempel kalimat inti kabarnya saja, atau cari di
+                        turnbackhoax.id.
+                    </p>
+                ) : (
+                    <ul className="mt-3 divide-y divide-garis overflow-hidden rounded-2xl border border-garis bg-white">
+                        {sources.map((s) => {
+                            const category = CATEGORIES[s.category] ?? CATEGORIES.other;
+                            return (
+                                <li key={s.url}>
+                                    <a href={s.url} target="_blank" rel="noreferrer" className="group block p-4 hover:bg-latar sm:p-5">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                                            <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${category.style}`}>
+                                                {category.label}
                                             </span>
-                                        )}
-                                    </div>
-                                    <ExternalLink className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
-                                </div>
-                                <h4 className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors mb-1 line-clamp-1 flex items-center gap-1">
-                                    {s.title}
-                                </h4>
-                                <div className="text-xs text-slate-400 mb-2 font-mono">{s.domain} • Relevansi {s.relevanceScore}%</div>
-                                <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                                    {s.snippet}
-                                </p>
-                            </motion.a>
-                        );
-                    })}
-                    {data.sources.length === 0 && (
-                        <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
-                            <p className="text-slate-500">Tidak ditemukan sumber kredibel yang relevan.</p>
-                        </div>
-                    )}
-                </div>
-            </motion.div>
+                                            <span className="text-redup break-all">{s.domain}</span>
+                                        </div>
+                                        <h3 className="mt-2 flex items-start justify-between gap-3 font-bold leading-snug group-hover:text-kobalt group-hover:underline">
+                                            <span className="line-clamp-2">{s.title}</span>
+                                            <ExternalLink aria-label="Buka di tab baru" className="size-4 shrink-0" />
+                                        </h3>
+                                        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-redup wrap-break-word">
+                                            {s.snippet}
+                                        </p>
+                                    </a>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </section>
 
-            {/* Kartu Tips */}
-            <motion.div variants={item} className="rounded-2xl border bg-slate-50 p-6">
-                <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
-                    💡 Langkah Verifikasi
-                </h3>
-                <ol className="space-y-3">
-                    {data.tips.map((t, i) => (
-                        <li key={i} className="flex gap-3 text-sm text-slate-700">
-                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-white border font-bold text-xs shrink-0 shadow-sm">
-                                {i + 1}
-                            </span>
-                            <span className="pt-0.5">{t}</span>
+            <section aria-labelledby="judul-langkah">
+                <h2 id="judul-langkah" className="font-display text-2xl font-bold">
+                    Sebelum membagikan, pastikan
+                </h2>
+                <p aria-live="polite" className="mt-1 text-redup">
+                    {data.tips.length > 0 && checked.length === data.tips.length
+                        ? "Semua sudah dipastikan. Sekarang keputusanmu lebih berdasar."
+                        : `${checked.length} dari ${data.tips.length} sudah dipastikan.`}
+                </p>
+                <ul className="mt-3 space-y-2">
+                    {data.tips.map((t) => (
+                        <li key={t}>
+                            <label className="flex cursor-pointer gap-3 rounded-xl border border-garis bg-white p-4 text-sm leading-relaxed has-checked:border-aman has-checked:bg-emerald-50">
+                                <input
+                                    type="checkbox"
+                                    checked={checked.includes(t)}
+                                    onChange={(e) =>
+                                        setChecked((list) => (e.target.checked ? [...list, t] : list.filter((x) => x !== t)))
+                                    }
+                                    className="mt-0.5 size-5 shrink-0 accent-aman"
+                                />
+                                {t}
+                            </label>
                         </li>
                     ))}
-                </ol>
-            </motion.div>
-        </motion.div>
+                </ul>
+            </section>
+        </div>
     );
 }

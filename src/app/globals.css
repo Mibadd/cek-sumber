@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-kobalt: #2440c9;
+  --color-kobalt-tua: #172a8f;
+  --color-stabilo: #ffd43b;
+  --color-tinta: #16192b;
+  --color-redup: #555b73;
+  --color-latar: #f1f3fa;
+  --color-garis: #d9ddeb;
+  --color-bahaya: #c22a17;
+  --color-waspada: #8f5200;
+  --color-aman: #106b41;
+}
+
+@theme inline {
+  --font-sans: var(--font-isi), system-ui, sans-serif;
+  --font-display: var(--font-judul), system-ui, sans-serif;
 }
 
 :root {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-latar);
+  color: var(--color-tinta);
+  font-family: var(--font-isi), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-kobalt);
+  outline-offset: 2px;
+}
+
+/* Fokus di atas latar biru harus tetap terlihat */
+.di-atas-biru :focus-visible {
+  outline-color: var(--color-stabilo);
+}
+
+/* Satu-satunya momen animasi besar: cap vonis dihentakkan */
+@keyframes cap {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-16deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-7deg);
+  }
+}
+
+.cap {
+  transform: rotate(-7deg);
+  animation: cap 0.45s 0.15s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+/* Ciri yang baru terdeteksi muncul sekali */
+@keyframes muncul {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.muncul {
+  animation: muncul 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

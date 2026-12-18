@@ -1,5 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { History, Trash2 } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 
 interface HistoryListProps {
     items: string[];
@@ -11,41 +10,34 @@ export default function HistoryList({ items, onSelect, onClear }: HistoryListPro
     if (items.length === 0) return null;
 
     return (
-        <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, height: 0 }}
-                className="space-y-3 mt-8"
-            >
-                <div className="flex items-center justify-between px-2">
-                    <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
-                        <History className="w-4 h-4" />
-                        Pencarian Terakhir
-                    </h3>
-                    <button
-                        onClick={onClear}
-                        className="text-xs text-red-400 hover:text-red-600 flex items-center gap-1 hover:underline transition-colors"
-                    >
-                        <Trash2 className="w-3 h-3" /> Hapus Semua
-                    </button>
-                </div>
+        <section aria-labelledby="judul-riwayat">
+            <div className="flex items-center justify-between gap-4">
+                <h2 id="judul-riwayat" className="font-display text-xl font-bold">
+                    Pernah kamu cek
+                </h2>
+                <button
+                    type="button"
+                    onClick={onClear}
+                    className="min-h-11 rounded-lg px-3 text-sm font-semibold text-redup hover:bg-white hover:text-bahaya"
+                >
+                    Hapus riwayat
+                </button>
+            </div>
 
-                <div className="flex flex-wrap gap-2">
-                    {items.map((text, idx) => (
-                        <motion.button
-                            key={idx}
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            whileHover={{ scale: 1.02, backgroundColor: "#f1f5f9" }}
+            <ul className="mt-2 divide-y divide-garis overflow-hidden rounded-2xl border border-garis bg-white">
+                {items.map((text) => (
+                    <li key={text}>
+                        <button
+                            type="button"
                             onClick={() => onSelect(text)}
-                            className="text-left bg-white/60 backdrop-blur-sm border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-300 px-4 py-2 rounded-xl transition-all duration-200 shadow-sm text-sm max-w-full"
+                            className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-stabilo/25"
                         >
-                            <span className="truncate block max-w-62.5">{text}</span>
-                        </motion.button>
-                    ))}
-                </div>
-            </motion.div>
-        </AnimatePresence>
+                            <RotateCcw aria-hidden className="size-4 shrink-0 text-kobalt" />
+                            <span className="truncate">{text}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }

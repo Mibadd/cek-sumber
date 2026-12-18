@@ -2,7 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // Pastikan API Key ada
 if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY belum diset di .env.local");
+    throw new Error("GEMINI_API_KEY belum diset di environment.");
 }
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
@@ -19,10 +19,11 @@ export async function analyzeRiskWithLLM(
 ): Promise<RiskResult> {
     console.log("--- MEMULAI ANALISA NLI DENGAN GEMINI AI ---");
 
+    // Model Flash: cepat dan murah
     const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
+        model: "gemini-3.8-flash",
         generationConfig: {
-            responseMimeType: "application/json",
+            responseMimeType: "application/json", // PAKSA output berupa JSON
         }
     });
 

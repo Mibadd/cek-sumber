@@ -2,17 +2,15 @@ import { useState, useEffect } from "react";
 import { ResultData } from "@/components/ResultPanel";
 
 const LOADING_STEPS = [
-    "Menghubungkan ke server...",
-    "🕵️‍♂️ Menelusuri jejak digital...",
-    "📖 Membaca & memahami konteks...",
-    "🧠 Menganalisis sentimen bahasa...",
-    "📊 Mengkalkulasi skor risiko...",
-    "✨ Menyusun laporan akhir..."
+    "Mencari sumber pembanding…",
+    "Memilah sumber yang bisa dipercaya…",
+    "Membandingkan klaim dengan sumber…",
+    "Sedikit lagi…",
 ];
 
 export function useCheckFact() {
     const [loading, setLoading] = useState(false);
-    const [loadingText, setLoadingText] = useState(LOADING_STEPS[0]);
+    const [loadingStep, setLoadingStep] = useState(0);
     const [result, setResult] = useState<ResultData | null>(null);
     const [error, setError] = useState("");
     const [history, setHistory] = useState<string[]>([]);
@@ -25,15 +23,10 @@ export function useCheckFact() {
 
     // Loading Animation Logic
     useEffect(() => {
-        let interval: NodeJS.Timeout;
-        if (loading) {
-            let step = 0;
-            setLoadingText(LOADING_STEPS[0]);
-            interval = setInterval(() => {
-                step = (step + 1) % LOADING_STEPS.length;
-                setLoadingText(LOADING_STEPS[step]);
-            }, 800);
-        }
+        if (!loading) return;
+        const interval = setInterval(() => {
+            setLoadingStep((step) => Math.min(step + 1, LOADING_STEPS.length - 1));
+        }, 2000);
         return () => clearInterval(interval);
     }, [loading]);
 
@@ -48,8 +41,14 @@ export function useCheckFact() {
         localStorage.removeItem("searchHistory");
     };
 
+    const reset = () => {
+        setResult(null);
+        setError("");
+    };
+
     const checkFact = async (inputText: string) => {
         if (!inputText.trim()) return;
+        setLoadingStep(0);
         setLoading(true);
         setError("");
         setResult(null);
@@ -60,17 +59,20 @@ export function useCheckFact() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ input: inputText }),
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Terjadi kesalahan server");
-
-            setResult(data);
-            saveToHistory(inputText);
-        } catch (err: unknown) {
-            if (err instanceof Error) {
-                setError(err.message);
-            } else {
-                setError("Gagal memproses permintaan");
+            if (!res.ok) {
+                // Pesan teknis dari server tidak berguna bagi pengguna
+                setError(
+                    res.status === 429
+                        ? "Terlalu banyak pengecekan. Tunggu 1 menit, lalu coba lagi."
+                        : "Pengecekan gagal. Coba lagi sebentar lagi."
+                );
+                return;
             }
+
+            setResult(await res.json());
+            saveToHistory(inputText);
+        } catch {
+            setError("Tidak bisa terhubung. Periksa koneksi internetmu, lalu coba lagi.");
         } finally {
             setLoading(false);
         }
@@ -78,11 +80,13 @@ export function useCheckFact() {
 
     return {
         loading,
-        loadingText,
+        loadingStep,
+        loadingSteps: LOADING_STEPS,
         result,
         error,
         history,
         checkFact,
-        clearHistory
+        clearHistory,
+        reset
     };
 }

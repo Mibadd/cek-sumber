@@ -10,24 +10,26 @@ export async function runCheck(inputRaw: string) {
     const input = normalizeText(inputRaw);
     const inputType = isProbablyUrl(input) ? "url" : "text";
 
-    // Ekstraksi klaim utama
+    // 1. Ekstraksi Klaim (MVP)
     const claim = inputType === "text" ? extractClaimFromText(input) : input;
 
-    // Bangun query pencarian
+    // 2. Buat Query Pencarian
     const query = buildQuery(claim);
 
-    // Ambil hasil pencarian
+    // 3. Cari di Internet (Tavily/Google)
     const provider = getSearchProvider();
     const rawResults = await provider.search(query, MAX_RESULTS);
 
-    // Ranking & filter sumber
+    // 4. Ranking & Filter Hasil
     const sources = rankAndFilter(claim, rawResults, 5);
 
-    // Analisis risiko menggunakan LLM
+    // 5. Hitung Risiko (PERBAIKAN UTAMA DI SINI)
+    // Tentukan teks mana yang dianalisis (Input asli atau klaim)
     const textToAnalyze = inputType === "text" ? input : claim;
+
     const risk = await analyzeRiskWithLLM(textToAnalyze, sources);
 
-    // Tips verifikasi
+    // 6. Generate Tips
     const tips = [
         "Cek tanggal & konteks (banyak hoaks adalah berita lama yang diviralkan ulang).",
         "Cari klarifikasi dari instansi resmi (jika menyangkut kesehatan/keamanan).",

@@ -8,23 +8,23 @@ const ASSERTIVE = [
 export function extractClaimFromText(raw: string): string {
     const text = normalizeText(raw);
 
-    // Pisahkan teks menjadi kalimat
+    // Pecah kalimat sederhana
     const sentences = text
         .split(/(?<=[.!?])\s+/)
         .map((s) => s.trim())
         .filter(Boolean);
 
-    // Beri skor berdasarkan kata kunci assertive
+    // Skor kalimat yang “assertive”
     const scored = sentences.map((s) => {
         const lower = s.toLowerCase();
         const hit = ASSERTIVE.reduce((acc, w) => acc + (lower.includes(w) ? 1 : 0), 0);
-        const lenPenalty = Math.max(0, (s.length - 220) / 220);
+        const lenPenalty = Math.max(0, (s.length - 220) / 220); // penalti kalau kepanjangan
         return { s, score: hit - lenPenalty };
     });
 
     scored.sort((a, b) => b.score - a.score);
 
-    // Ambil 1–2 kalimat dengan skor tertinggi
+    // Ambil top 1-2 kalimat
     const top = scored.slice(0, 2).map((x) => x.s);
     const claim = top.join(" ");
 

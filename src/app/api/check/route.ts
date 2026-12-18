@@ -11,13 +11,15 @@ const ReqSchema = z.object({
 
 export async function POST(req: Request) {
     try {
-        // Ambil IP user untuk rate limiting
+        // 1. Ambil IP Address User
         const headersList = await headers();
+        // x-forwarded-for biasanya berisi: "client_ip, proxy_ip, ..." -> ambil yang pertama
         const ip = headersList.get("x-forwarded-for")?.split(",")[0] || "unknown_ip";
 
-        // Cek batas request
+        // 2. Cek Rate Limit (Sekarang pakai AWAIT karena koneksi ke Redis)
         const rateLimit = await checkRateLimit(ip);
 
+        // Jika gagal (kuota habis)
         if (!rateLimit.success) {
             return NextResponse.json(
                 {
@@ -34,11 +36,10 @@ export async function POST(req: Request) {
             );
         }
 
-        // Validasi input request
+        // 3. Proses Request (Jika lolos security)
         const body = await req.json();
         const parsed = ReqSchema.parse(body);
 
-        // Jalankan pipeline pengecekan
         const result = await runCheck(parsed.input);
 
         return NextResponse.json({
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
 
     } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : "Unknown error";
-        console.error("API Error:", msg);
+        console.error("API Error:", msg); // Log error di server
         return NextResponse.json({ error: msg }, { status: 400 });
     }
 }
