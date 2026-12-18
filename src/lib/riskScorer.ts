@@ -61,7 +61,7 @@ OUTPUT HARUS DALAM FORMAT JSON BERIKUT:
         try {
             const model = genAI.getGenerativeModel(
                 { model: name, generationConfig: { responseMimeType: "application/json" } },
-                { timeout: 25_000 }
+                { timeout: 45_000 }
             );
             const result = await model.generateContent(prompt);
             return RiskSchema.parse(JSON.parse(result.response.text()));

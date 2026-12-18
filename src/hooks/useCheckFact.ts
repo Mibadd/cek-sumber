@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useHistory } from "@/hooks/useHistory";
 import type { ResultData } from "@/types/result";
 
 const LOADING_STEPS = [
@@ -8,24 +9,12 @@ const LOADING_STEPS = [
     "Sedikit lagi…",
 ];
 
-const HISTORY_KEY = "searchHistory";
-
 export function useCheckFact() {
     const [loading, setLoading] = useState(false);
     const [loadingStep, setLoadingStep] = useState(0);
     const [result, setResult] = useState<ResultData | null>(null);
     const [error, setError] = useState("");
-    const [history, setHistory] = useState<string[]>([]);
-
-    // Muat riwayat. Data rusak atau penyimpanan yang diblokir tidak boleh merusak halaman.
-    useEffect(() => {
-        try {
-            const saved: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
-            if (Array.isArray(saved)) setHistory(saved.filter((h): h is string => typeof h === "string"));
-        } catch {
-            // Riwayat hanya pelengkap: biarkan kosong
-        }
-    }, []);
+    const { history, addToHistory, clearHistory } = useHistory();
 
     // Tahapan berganti berdasarkan waktu, bukan progres dari server
     useEffect(() => {
@@ -35,21 +24,6 @@ export function useCheckFact() {
         }, 2000);
         return () => clearInterval(interval);
     }, [loading]);
-
-    const saveToHistory = (text: string) => {
-        const newHistory = [text, ...history.filter((h) => h !== text)].slice(0, 5);
-        setHistory(newHistory);
-        try {
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory));
-        } catch {
-            // Penyimpanan penuh atau diblokir
-        }
-    };
-
-    const clearHistory = () => {
-        setHistory([]);
-        localStorage.removeItem(HISTORY_KEY);
-    };
 
     const reset = () => {
         setResult(null);
@@ -80,7 +54,7 @@ export function useCheckFact() {
             }
 
             setResult(await res.json());
-            saveToHistory(inputText);
+            addToHistory(inputText);
         } catch {
             setError("Tidak bisa terhubung. Periksa koneksi internetmu, lalu coba lagi.");
         } finally {
