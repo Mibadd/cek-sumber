@@ -24,8 +24,8 @@ export const metadata: Metadata = {
 
   // Metadata untuk Mesin Pencari
   keywords: ["cek fakta", "hoax buster", "verifikasi berita", "anti hoax", "AI news analysis"],
-  authors: [{ name: "Nama Anda", url: "https://github.com/username-anda" }], // Ganti username github
-  creator: "Nama Anda",
+  authors: [{ name: "Mibadd", url: "https://github.com/Mibadd" }],
+  creator: "Mibadd",
 
   // Open Graph (Untuk Preview di Facebook, LinkedIn, WhatsApp)
   openGraph: {

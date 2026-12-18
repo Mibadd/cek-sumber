@@ -34,8 +34,3 @@ jobs:
     # 5. Cek apakah bisa di-build (Validasi TypeScript & Next.js Build)
     - name: Build Project
       run: npm run build
-      env:
-        # Gunakan 'dummy-key' sebagai fallback jika secrets tidak ditemukan.
-        # Ini aman karena build hanya butuh string sembarang agar tidak crash.
-        TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY || 'dummy-key-for-build-only' }}
-      continue-on-error: true

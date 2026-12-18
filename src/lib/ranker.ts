@@ -23,7 +23,6 @@ function matchDomain(domain: string, list: string[]): boolean {
 }
 
 export function rankAndFilter(
-    claim: string,
     results: SearchResult[],
     max: number = 5
 ): CategorizedSource[] {
@@ -42,15 +41,8 @@ export function rankAndFilter(
             category = "graylist";
         }
 
-        // 2. Hitung Skor Relevansi (Sederhana untuk MVP)
-        // Base score dari kredibilitas domain
+        // 2. Hitung Skor Relevansi dari kredibilitas domain
         const score = (TRUST_WEIGHT[category] || 0.1) * 100;
-
-        // Boost jika judul mengandung kata kunci dari klaim (opsional)
-        // const claimKeywords = claim.split(" ").filter(w => w.length > 4);
-        // const titleLower = res.title.toLowerCase();
-        // const matchCount = claimKeywords.reduce((acc, k) => acc + (titleLower.includes(k.toLowerCase()) ? 1 : 0), 0);
-        // score += matchCount * 5; 
 
         return {
             ...res,

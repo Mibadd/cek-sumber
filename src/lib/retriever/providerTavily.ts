@@ -6,6 +6,7 @@ export class TavilyProvider implements SearchProvider {
     async search(query: string, maxResults: number): Promise<SearchResult[]> {
         const res = await fetch("https://api.tavily.com/search", {
             method: "POST",
+            signal: AbortSignal.timeout(15_000),
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${this.apiKey}`,

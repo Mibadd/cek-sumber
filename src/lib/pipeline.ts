@@ -10,7 +10,7 @@ export async function runCheck(inputRaw: string) {
     const input = normalizeText(inputRaw);
     const inputType = isProbablyUrl(input) ? "url" : "text";
 
-    // 1. Ekstraksi Klaim (MVP)
+    // 1. Ekstraksi Klaim
     const claim = inputType === "text" ? extractClaimFromText(input) : input;
 
     // 2. Buat Query Pencarian
@@ -21,9 +21,9 @@ export async function runCheck(inputRaw: string) {
     const rawResults = await provider.search(query, MAX_RESULTS);
 
     // 4. Ranking & Filter Hasil
-    const sources = rankAndFilter(claim, rawResults, 5);
+    const sources = rankAndFilter(rawResults, 5);
 
-    // 5. Hitung Risiko (PERBAIKAN UTAMA DI SINI)
+    // 5. Hitung Risiko
     // Tentukan teks mana yang dianalisis (Input asli atau klaim)
     const textToAnalyze = inputType === "text" ? input : claim;
 

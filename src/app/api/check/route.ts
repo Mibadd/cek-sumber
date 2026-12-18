@@ -3,9 +3,10 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { runCheck } from "@/lib/pipeline";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { MAX_CHARS, MIN_CHARS } from "@/lib/limits";
 
 const ReqSchema = z.object({
-    input: z.string().min(5).max(5000),
+    input: z.string().min(MIN_CHARS).max(MAX_CHARS),
     locale: z.string().optional()
 });
 
@@ -37,10 +38,12 @@ export async function POST(req: Request) {
         }
 
         // 3. Proses Request (Jika lolos security)
-        const body = await req.json();
-        const parsed = ReqSchema.parse(body);
+        const parsed = ReqSchema.safeParse(await req.json().catch(() => null));
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Input tidak valid." }, { status: 400 });
+        }
 
-        const result = await runCheck(parsed.input);
+        const result = await runCheck(parsed.data.input);
 
         return NextResponse.json({
             id: `chk_${Date.now()}`,
@@ -49,8 +52,8 @@ export async function POST(req: Request) {
         });
 
     } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : "Unknown error";
-        console.error("API Error:", msg); // Log error di server
-        return NextResponse.json({ error: msg }, { status: 400 });
+        // Rincian galat hanya untuk log server, tidak dikirim ke pemanggil
+        console.error("API Error:", e);
+        return NextResponse.json({ error: "Pengecekan gagal diproses." }, { status: 502 });
     }
 }

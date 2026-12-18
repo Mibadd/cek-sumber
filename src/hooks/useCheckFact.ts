@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ResultData } from "@/components/ResultPanel";
+import type { ResultData } from "@/types/result";
 
 const LOADING_STEPS = [
     "Mencari sumber pembanding…",
@@ -8,6 +8,8 @@ const LOADING_STEPS = [
     "Sedikit lagi…",
 ];
 
+const HISTORY_KEY = "searchHistory";
+
 export function useCheckFact() {
     const [loading, setLoading] = useState(false);
     const [loadingStep, setLoadingStep] = useState(0);
@@ -15,13 +17,17 @@ export function useCheckFact() {
     const [error, setError] = useState("");
     const [history, setHistory] = useState<string[]>([]);
 
-    // Load History on Mount
+    // Muat riwayat. Data rusak atau penyimpanan yang diblokir tidak boleh merusak halaman.
     useEffect(() => {
-        const saved = localStorage.getItem("searchHistory");
-        if (saved) setHistory(JSON.parse(saved));
+        try {
+            const saved: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]");
+            if (Array.isArray(saved)) setHistory(saved.filter((h): h is string => typeof h === "string"));
+        } catch {
+            // Riwayat hanya pelengkap: biarkan kosong
+        }
     }, []);
 
-    // Loading Animation Logic
+    // Tahapan berganti berdasarkan waktu, bukan progres dari server
     useEffect(() => {
         if (!loading) return;
         const interval = setInterval(() => {
@@ -33,12 +39,16 @@ export function useCheckFact() {
     const saveToHistory = (text: string) => {
         const newHistory = [text, ...history.filter((h) => h !== text)].slice(0, 5);
         setHistory(newHistory);
-        localStorage.setItem("searchHistory", JSON.stringify(newHistory));
+        try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory));
+        } catch {
+            // Penyimpanan penuh atau diblokir
+        }
     };
 
     const clearHistory = () => {
         setHistory([]);
-        localStorage.removeItem("searchHistory");
+        localStorage.removeItem(HISTORY_KEY);
     };
 
     const reset = () => {
