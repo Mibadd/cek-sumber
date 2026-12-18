@@ -6,6 +6,7 @@ import { Check, Copy, MessageCircle, RotateCcw } from "lucide-react";
 import SourceList from "@/components/SourceList";
 import TipChecklist from "@/components/TipChecklist";
 import { useCountUp } from "@/hooks/useCountUp";
+import { SITE_URL } from "@/lib/site";
 import type { ResultData } from "@/types/result";
 
 type Props = { data: ResultData; onReset: () => void };
@@ -53,7 +54,7 @@ export default function ResultPanel({ data, onReset }: Props) {
             `🔍 *Analisis:*\n${data.risk.reasons.map((r) => `- ${r}`).join("\n")}`,
             data.sources[0] ? `📰 *Sumber:* ${data.sources[0].url}` : "",
             `💡 *Saran:* ${data.tips[0]}`,
-            "🔗 *Cek sendiri di:* https://cekdulu-psi.vercel.app/",
+            `🔗 *Cek sendiri di:* ${SITE_URL}/`,
         ]
             .filter(Boolean)
             .join("\n\n");

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 // 1. Konfigurasi Font
 const judul = Bricolage_Grotesque({
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "CekDulu",
     description: "Jangan asal share! Cek dulu kebenaran berita viral di sini.",
-    url: "https://cek-sumber.vercel.app", // Ganti dengan domain asli nanti saat deploy
+    url: SITE_URL,
     siteName: "CekDulu",
     locale: "id_ID",
     type: "website",
@@ -53,7 +54,7 @@ export const metadata: Metadata = {
   },
 
   // MetadataBase (PENTING untuk menyelesaikan URL gambar otomatis)
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || SITE_URL),
 };
 
 // 3. Root Layout
